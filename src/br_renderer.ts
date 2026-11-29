@@ -145,7 +145,7 @@ export class BRRenderer {
   private drawStaticLine (text: string, x: number, y: number, rgb: BRRGB, opacity: number, glowBlur: number = 0): void {
     const [r, g, b] = rgb;
     this.ctx.fillStyle = `rgba(${ r }, ${ g }, ${ b }, ${ opacity })`;
-    this.ctx.shadowColor = this.engineConfig.finishedShadowColor;
+    this.ctx.shadowColor = this.engineConfig.accentColor;
     this.ctx.shadowBlur = glowBlur * this.dpr;
     this.ctx.fillText(text, x, y);
   }

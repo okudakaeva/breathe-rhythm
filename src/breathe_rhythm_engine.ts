@@ -27,7 +27,6 @@ const BR_ENGINE_CONFIG: BREngineConfig = {
   textColor: brDict['WHITE'],
   fadeColor: brDict['FADE'],
   accentColor: brDict['ACCENT'],
-  finishedShadowColor: brDict['BASE'],
   font: `${brDict['BASE_FONT_WEIGHT']} ${brDict['BASE_FONT_SIZE']}px ${brDict['BASE_FONT']}`,
   paddingX: 80,
   paddingBottom: brDict['BTN_SIZE'] + brDict['TOOLBAR_BOTTOM'],

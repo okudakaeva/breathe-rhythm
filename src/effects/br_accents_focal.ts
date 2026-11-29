@@ -2,15 +2,6 @@ import { BRContext, BREngineConfig, BRFocalSize, BRFocalSymbol } from '../types.
 import { BRAccentsBase } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
 
-export interface BRFocalPreset {
-  offsetX: number;
-  offsetY: number;
-  duration: number;
-  swayAmp: number;
-  allowFlipX?: boolean;
-  allowFlipY?: boolean;
-}
-
 export interface BRFocalInstance {
   symbol: BRFocalSymbol;
   size: BRFocalSize;
@@ -25,12 +16,33 @@ export interface BRFocalInstance {
   spinDir: number;
   flipX: number;
   flipY: number;
+  petals?: BRFocalPetal[];
 }
 
-export interface BRFocalSprite {
+interface BRFocalPreset {
+  offsetX: number;
+  offsetY: number;
+  duration: number;
+  swayAmp: number;
+  allowFlipX?: boolean;
+  allowFlipY?: boolean;
+}
+
+interface BRFocalSprite {
   canvas: HTMLCanvasElement;
   size: number;
 }
+
+interface BRFocalPetal {
+  vx: number;
+  vy: number;
+  rotStart: number;
+  rotSpeed: number;
+  swayPhase: number;
+  scale: number;
+  delay: number;
+}
+
 
 const CFG = {
   SVG_VIEWBOX_SIZE: 48,
@@ -67,13 +79,13 @@ const CFG = {
   },
 
   FLOWER_ANIM: {
-    openEnd: 0.45,
-    fadeStart: 0.72,
-    fadeDur: 0.28,
-    fadeInSpeed: 4,
-    witherShrink: 0.22,
+    openEnd: 0.36,
+    fadeStart: 0.52,
+    fadeDur: 0.24,
+    fadeInSpeed: 4.5,
+    witherShrink: 0.1,
     bigRoseTiltScale: 0.45,
-    swayFreq: 2.4,
+    swayFreq: 2.6,
   },
 
   TEAR: {
@@ -82,8 +94,8 @@ const CFG = {
     dotBlur: { smallMobile: 5, smallDesktop: 7, defaultMobile: 7, defaultDesktop: 10 },
     glowBlur: { small: 3, default: 5 },
     radius: { big: 4.2, middle: 3.2, small: 1.3 },
-    swellEnd: { big: 0.36, middle: 0.26, small: 0.2 },
-    fallEnd: { big: 0.82, middle: 0.72, small: 0.62 },
+    swellEnd: { big: 0.26, middle: 0.24, small: 0.18 },
+    fallEnd: { big: 0.78, middle: 0.72, small: 0.62 },
     swellArcRatio: 0.85,
     swellDotBase: 1.2,
     swellDotScale: 0.55,
@@ -143,30 +155,52 @@ const CFG = {
     glintStartAngle: -0.25,
     glintEndAngle: 1.05,
   },
+
+  PETALS: {
+    startRatio: 0.50,
+    count: { small: 3, middle: 5, big: 7 },
+    vxRange: 26,
+    vyUpMin: 10,
+    vyRange: 22,
+    gravity: 26,
+    rotSpeedRange: 4.5,
+    swayAmp: 5,
+    swayFreq: 4,
+    scaleMin: 0.65,
+    scaleRange: 0.45,
+    scaleShrink: 0.25,
+    fadeInSpeed: 5,
+    maxDelay: 0.08,
+  },
 } as const;
 
 const SPRITE_SIZE = CFG.SVG_VIEWBOX_SIZE + CFG.SPRITE_GLOW_PAD;
 
 export const SYMBOL_CFG: Record<BRFocalSymbol, Record<BRFocalSize, BRFocalPreset>> = {
   bloom: {
-    small: { offsetX: 1.5, offsetY: -21, duration: 1750, swayAmp: 0.11, allowFlipX: true },
-    middle: { offsetX: 3.0, offsetY: -23, duration: 2050, swayAmp: 0.09, allowFlipX: true },
-    big: { offsetX: 4.0, offsetY: -25, duration: 2450, swayAmp: 0.07, allowFlipX: true },
+    small: { offsetX: 1.5, offsetY: -21, duration: 1350, swayAmp: 0.11, allowFlipX: true },
+    middle: { offsetX: 3.0, offsetY: -23, duration: 1600, swayAmp: 0.09, allowFlipX: true },
+    big: { offsetX: 4.0, offsetY: -25, duration: 1850, swayAmp: 0.07, allowFlipX: true },
   },
   rose: {
-    small: { offsetX: 1.5, offsetY: -21, duration: 1850, swayAmp: 0.08, allowFlipX: true },
-    middle: { offsetX: 2.5, offsetY: -23, duration: 2150, swayAmp: 0.06, allowFlipX: true },
-    big: { offsetX: 4.0, offsetY: -25, duration: 2550, swayAmp: 0.04, allowFlipX: true },
+    small: { offsetX: 1.5, offsetY: -21, duration: 1400, swayAmp: 0.08, allowFlipX: true },
+    middle: { offsetX: 2.5, offsetY: -23, duration: 1650, swayAmp: 0.06, allowFlipX: true },
+    big: { offsetX: 4.0, offsetY: -25, duration: 1900, swayAmp: 0.04, allowFlipX: true },
   },
   star: {
-    small: { offsetX: -0.5, offsetY: -14, duration: 1200, swayAmp: 0.05, allowFlipX: true, allowFlipY: true },
+    small: { offsetX: -0.5, offsetY: -16, duration: 1200, swayAmp: 0.05, allowFlipX: true, allowFlipY: true },
     middle: { offsetX: 2.2, offsetY: -16, duration: 1550, swayAmp: 0.04, allowFlipX: true, allowFlipY: true },
     big: { offsetX: 2.5, offsetY: -17, duration: 1950, swayAmp: 0.03, allowFlipX: true },
   },
   tear: {
-    small: { offsetX: 1.5, offsetY: -14, duration: 1250, swayAmp: 0 },
-    middle: { offsetX: 1.5, offsetY: -14, duration: 1750, swayAmp: 0 },
-    big: { offsetX: 1.5, offsetY: -14, duration: 2650, swayAmp: 0 },
+    small: { offsetX: 1.2, offsetY: -14, duration: 1200, swayAmp: 0 },
+    middle: { offsetX: 2.2, offsetY: -14, duration: 1650, swayAmp: 0 },
+    big: { offsetX: 3.2, offsetY: -14, duration: 2150, swayAmp: 0 },
+  },
+  petal: {
+    small: { offsetX: 0, offsetY: 0, duration: 900, swayAmp: 0.15, allowFlipX: true },
+    middle: { offsetX: 0, offsetY: 0, duration: 1100, swayAmp: 0.18, allowFlipX: true },
+    big: { offsetX: 0, offsetY: 0, duration: 1250, swayAmp: 0.14, allowFlipX: true },
   },
 };
 
@@ -255,10 +289,23 @@ export class BRAccentsFocal {
         <circle cx="0" cy="0" r="2.2" fill="{{COLOR}}"/>
       </svg>`,
     },
+    petal: {
+      small: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 4 C-3.2 0 -2.6 -5.5 0 -8 C2.6 -5.5 3.2 0 0 4 Z" fill="{{COLOR}}" fill-opacity="0.26" stroke="{{COLOR}}" stroke-width="0.95"/>
+      </svg>`,
+      middle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 4 C-3.2 0 -2.6 -5.5 0 -8 C2.6 -5.5 3.2 0 0 4 Z" fill="{{COLOR}}" fill-opacity="0.26" stroke="{{COLOR}}" stroke-width="0.95"/>
+      </svg>`,
+      big: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="none" stroke="{{COLOR}}" stroke-width="1" stroke-linecap="round">
+        <path d="M0 4 C-3.8 0.5 -4.2 -4.5 -1.8 -7 L0 -8.5 L1.8 -7 C4.2 -4.5 3.8 0.5 0 4 Z" fill="{{COLOR}}" fill-opacity="0.2"/>
+      </svg>`,
+    },
   };
 
+  private static isFlower = (symbol: BRFocalSymbol): boolean => symbol === 'bloom' || symbol === 'rose';
+
   public static preload (color: string = brDict['ACCENT']): void {
-    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star'];
+    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal'];
     const sizes: BRFocalSize[] = ['small', 'middle', 'big'];
 
     for (const sym of symbols) {
@@ -295,7 +342,31 @@ export class BRAccentsFocal {
       spinDir: idx % 2 === 0 ? 1 : -1,
       flipX: preset.allowFlipX && (idx % 2 === 1) ? -1 : 1,
       flipY: preset.allowFlipY && ((idx >> 1) % 2 === 1) ? -1 : 1,
+      petals: BRAccentsFocal.isFlower(symbol) ? this.createPetals(size) : undefined,
     };
+  }
+
+  private static createPetals (size: BRFocalSize): BRFocalPetal[] {
+    const _CFG = CFG.PETALS;
+    const count = _CFG.count[size];
+    const petals: BRFocalPetal[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const spread = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
+      const jitter = (Math.random() - 0.5) * 0.35;
+
+      petals.push({
+        vx: (spread + jitter) * _CFG.vxRange,
+        vy: -_CFG.vyUpMin - Math.random() * _CFG.vyRange,
+        rotStart: (Math.random() - 0.5) * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 2 * _CFG.rotSpeedRange,
+        swayPhase: Math.random() * Math.PI * 2,
+        scale: _CFG.scaleMin + Math.random() * _CFG.scaleRange,
+        delay: Math.random() * _CFG.maxDelay,
+      });
+    }
+
+    return petals;
   }
 
   private static getAnchorPos (inst: BRFocalInstance): { cx: number; cy: number } {
@@ -336,7 +407,7 @@ export class BRAccentsFocal {
       const sCtx = canvas.getContext('2d')!;
       sCtx.scale(dpr, dpr);
 
-      if (symbol !== 'rose') {
+      if (symbol !== 'rose' && !(symbol === 'petal' && size === 'big')) {
         const blurRatio = isMobile ? _CFG.mobileBlurRatio : 1;
         const baseBlur = symbol === 'star' && size === 'small' ? _CFG.smallStarBlur : _CFG.defaultBlur;
 
@@ -349,6 +420,49 @@ export class BRAccentsFocal {
     img.src = `data:image/svg+xml;utf8,${ encodeURIComponent(rawSvg) }`;
 
     return sprite;
+  }
+
+  private static drawPetal (
+      ctx: BRContext,
+      color: string,
+      inst: BRFocalInstance,
+      cx: number,
+      cy: number,
+      sizeMult: number
+  ): void {
+    const _CFG = CFG.PETALS;
+    const petals = inst.petals;
+    if (!petals || inst.progress <= _CFG.startRatio) {
+
+      return;
+    }
+    const petalSize: BRFocalSize = inst.symbol === 'rose' ? 'big' : 'middle';
+    const sprite = this.getFocalSprite('petal', petalSize, color);
+    const preset = SYMBOL_CFG.petal[inst.size];
+    const baseT = (inst.progress - _CFG.startRatio) / (1 - _CFG.startRatio);
+    for (let i = 0; i < petals.length; i++) {
+      const pt = petals[i];
+      const lt = BRAccentsBase.clamp01((baseT - pt.delay) / (1 - pt.delay));
+      if (lt <= 0 || lt >= 1) {
+        continue;
+      }
+      const ease = BRAccentsBase.easeOutQuad(lt);
+      const swayX = Math.sin(lt * Math.PI * _CFG.swayFreq + pt.swayPhase) * _CFG.swayAmp * lt;
+      const px = cx + preset.offsetX + pt.vx * ease + swayX;
+      const py = cy + preset.offsetY + pt.vy * ease + _CFG.gravity * lt * lt;
+      const alpha = Math.min(1, lt * _CFG.fadeInSpeed) * (1 - lt);
+      const scale = pt.scale * sizeMult * (1 - lt * _CFG.scaleShrink);
+      if (alpha <= CFG.MIN_ALPHA) {
+        continue;
+      }
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(pt.rotStart + pt.rotSpeed * lt);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
+      ctx.restore();
+    }
   }
 
   private static drawTear (ctx: BRContext, color: string, inst: BRFocalInstance): void {
@@ -542,6 +656,10 @@ export class BRAccentsFocal {
     const p = inst.progress;
     const preset = SYMBOL_CFG[inst.symbol][inst.size];
     const { cx, cy } = this.getAnchorPos(inst);
+    const isFlower = BRAccentsFocal.isFlower(inst.symbol);
+    const isMobileFlower = BRAccentsBase.isMobileViewport() && isFlower;
+    const sizeMult = isMobileFlower ? CFG.SPRITE.mobileFlowerScale : 1;
+    const drawCy = isMobileFlower ? cy + CFG.SPRITE.mobileFlowerOffsetY : cy;
     let alpha: number;
     let scale: number;
     let angle: number;
@@ -550,6 +668,7 @@ export class BRAccentsFocal {
       const _CFG = CFG.STAR_ANIM;
       const pulse = Math.sin(p * Math.PI);
       const twinkle = _CFG.twinkleBase + _CFG.twinkleAmp * Math.sin(p * Math.PI * _CFG.twinkleFreq + inst.swayPhase);
+
       alpha = pulse;
       scale = (_CFG.scaleMin + _CFG.scaleGrow * BRAccentsBase.easeOutCubic(Math.min(1, p * _CFG.growSpeed))) * twinkle;
       angle = inst.baseTilt + p * _CFG.spinSpeed * inst.spinDir;
@@ -557,27 +676,27 @@ export class BRAccentsFocal {
       const _CFG = CFG.FLOWER_ANIM;
       const openEase = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.openEnd));
       const fadeOut = 1 - BRAccentsBase.easeOutQuad(BRAccentsBase.clamp01((p - _CFG.fadeStart) / _CFG.fadeDur));
+      const tiltBase = inst.symbol === 'rose' && inst.size === 'big' ? inst.baseTilt * _CFG.bigRoseTiltScale : inst.baseTilt;
+
       alpha = Math.min(1, p * _CFG.fadeInSpeed) * fadeOut;
       scale = openEase * (1 - _CFG.witherShrink * (1 - fadeOut));
-      const tiltBase = inst.symbol === 'rose' && inst.size === 'big' ? inst.baseTilt * _CFG.bigRoseTiltScale : inst.baseTilt;
       angle = tiltBase + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * preset.swayAmp * openEase;
     }
 
-    if (alpha <= CFG.MIN_ALPHA || scale <= CFG.MIN_SCALE) {
-      return;
+    if (alpha > CFG.MIN_ALPHA && scale > CFG.MIN_SCALE) {
+      const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
+
+      ctx.save();
+      ctx.translate(cx, drawCy);
+      ctx.rotate(angle);
+      ctx.scale(scale * sizeMult * inst.flipX, scale * sizeMult * inst.flipY);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
+      ctx.restore();
     }
 
-    const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
-    const isMobileFlower = BRAccentsBase.isMobileViewport() && (inst.symbol === 'bloom' || inst.symbol === 'rose');
-    const sizeMult = isMobileFlower ? CFG.SPRITE.mobileFlowerScale : 1;
-    const drawCy = isMobileFlower ? cy + CFG.SPRITE.mobileFlowerOffsetY : cy;
-
-    ctx.save();
-    ctx.translate(cx, drawCy);
-    ctx.rotate(angle);
-    ctx.scale(scale * sizeMult * inst.flipX, scale * sizeMult * inst.flipY);
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
-    ctx.restore();
+    if (isFlower) {
+      this.drawPetal(ctx, cfg.accentColor, inst, cx, drawCy, sizeMult);
+    }
   }
 }
