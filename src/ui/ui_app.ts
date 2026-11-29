@@ -119,11 +119,15 @@ export class UIApp extends HTMLElement {
     this.btnIntro.onClickHandler = this.startAction;
     this.btnIntro.onUpdateHandler = (_button: HTMLButtonElement, instance: BreatheRhythmEngine) => {
       this.setButtonIcon(this.btnIntro, !instance || !instance.isReady ? 'loader' : 'play');
-      _button.disabled = !instance || !instance.isReady;
+      this.syncReadyState(_button, instance);
+      this.btnIntro.classList.toggle('activated', Boolean(instance && instance.isRunning));
     };
 
     this.btnResume.onClickHandler = this.startAction;
-    this.btnResume.onUpdateHandler = this.syncReadyState;
+    this.btnResume.onUpdateHandler = (_button: HTMLButtonElement, instance: BreatheRhythmEngine) => {
+      this.syncReadyState(_button, instance);
+      this.btnResume.classList.toggle('activated', Boolean(instance && instance.isRunning));
+    };
 
     this.btnStart.onClickHandler = async (_button: HTMLButtonElement, instance: BreatheRhythmEngine) => {
       if (!instance) {
@@ -138,21 +142,16 @@ export class UIApp extends HTMLElement {
     };
 
     this.btnStart.onUpdateHandler = (_button: HTMLButtonElement, instance: BreatheRhythmEngine) => {
-      if (!instance || !instance.isReady) {
-        this.setButtonIcon(this.btnStart, 'loader');
-        this.btnStart.setAttribute('label', brDict['BTN_LOADING']);
-        _button.disabled = true;
-        return;
-      }
-
-      _button.disabled = false;
-      if (instance.isRunning) {
-        this.btnStart.setAttribute('label', brDict['BTN_PAUSE']);
-        this.setButtonIcon(this.btnStart, 'pause');
-      } else {
-        this.btnStart.setAttribute('label', brDict['BTN_START']);
-        this.setButtonIcon(this.btnStart, 'play');
-      }
+      this.setButtonIcon(
+          this.btnStart,
+          !instance || !instance.isReady ? 'loader' : (instance.isRunning ? 'pause' : 'play')
+      );
+      this.syncReadyState(_button, instance);
+      this.btnStart.setAttribute(
+          'label',
+          !instance || !instance.isReady ? brDict['BTN_LOADING']
+              : (instance.isRunning ? brDict['BTN_PAUSE'] : brDict['BTN_START'])
+      );
     };
 
     this.btnReset.onClickHandler = this.resetAction;

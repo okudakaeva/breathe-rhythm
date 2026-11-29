@@ -9,8 +9,10 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --neon: #00ffcc;
   --white: #ffffff;
   --muted: rgb(from var(--white) r g b / 0.55);
+  --dissolved: rgb(from var(--white) r g b / 0.25);
   --fade: #8c8c8c;
-  --accent: #b0dcfc;
+  --accent2: #96cfff;
+  --accent: #ffe8a3;
   --backdrop: blur(6px);
 
   --font-slab: 'Roboto Slab', 'Courier New', serif;
