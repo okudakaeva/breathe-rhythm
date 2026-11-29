@@ -98,6 +98,8 @@ export interface BRDictionary {
   readonly RIPPLE_PAD_DURATION: number;
   readonly SYLLABIC_PAD_DURATION: number;
   readonly SYLLABIC_RATIO: number;
+  readonly BLOOM_PAD_DURATION: number;
+  readonly TEAR_PAD_DURATION: number;
   readonly SLOW_PRE_PAUSE: number;
 
   // ID's в HTML
@@ -116,6 +118,9 @@ export interface BRDictionary {
   readonly OVERLAY: string;
   readonly BASE: string;
   readonly NEON: string;
+  readonly WHITE: string;
+  readonly MUTED: string;
+  readonly ACCENT: string;
   readonly FONT_MONO: string;
   readonly FONT_SLAB: string;
   readonly BTN_SIZE: number;
@@ -131,6 +136,9 @@ type CssTokenKeys =
     | 'OVERLAY'
     | 'BASE'
     | 'NEON'
+    | "WHITE"
+    | "MUTED"
+    | 'ACCENT'
     | 'FONT_MONO'
     | 'FONT_SLAB'
     | 'BTN_SIZE'
@@ -236,6 +244,8 @@ const entries = {
   RIPPLE_PAD_DURATION: 420,
   SYLLABIC_PAD_DURATION: 350,
   SYLLABIC_RATIO: 4,
+  BLOOM_PAD_DURATION: 900,
+  TEAR_PAD_DURATION: 1000,
   SLOW_PRE_PAUSE: 150,
 
   // ID's в HTML

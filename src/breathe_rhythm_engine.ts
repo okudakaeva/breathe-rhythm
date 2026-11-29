@@ -1,4 +1,4 @@
-import { BREngineConfig, BRParserConfig, BRToken } from './types.ts';
+import { BREngineConfig, BRFocalSize, BRFocalSymbol, BRParserConfig, BRToken } from './types.ts';
 import { BRParser, BR_PARSER_CONFIG } from './br_parser.ts';
 import { BRRenderer } from './br_renderer.ts';
 import { BRDelay } from './br_delay.ts';
@@ -16,6 +16,7 @@ export interface BRPoemPackage {
 export type BRSceneCommand =
     | { type: 'char'; lineIndex: number; value: string; delay: number }
     | { type: 'tag'; lineIndex: number; tag: string; value: string; delay: number, param?: string }
+    | { type: 'focal'; lineIndex: number; symbol: BRFocalSymbol; size: BRFocalSize; alignRight: boolean; delay: number }
     | { type: 'pause'; delay: number }
     | { type: 'effect'; name: string; delay: number }
     | { type: 'line-end'; lineIndex: number; delay: number }
@@ -27,6 +28,7 @@ const BR_ENGINE_CONFIG: BREngineConfig = {
   activeTextColor: '#ffffff',
   shadowColor: '#ffffff',
   finishedShadowColor: '#f0f0f0',
+  accentColor: brDict['ACCENT'],
   font: `${brDict['BASE_FONT_WEIGHT']} ${brDict['BASE_FONT_SIZE']}px ${brDict['BASE_FONT']}`,
   paddingX: 80,
   paddingBottom: brDict['BTN_SIZE'] + brDict['TOOLBAR_BOTTOM'],
@@ -190,8 +192,15 @@ export class BreatheRhythmEngine extends HTMLElement {
           case 'effect':
             yield { type: 'effect', name: token.value, delay: token.delay };
             break;
-          default:
-            yield { type: 'char', lineIndex: l, value: token.value, delay: token.delay };
+          case 'focal':
+            yield {
+              type: 'focal',
+              lineIndex: l,
+              symbol: token.focalSymbol || 'bloom',
+              size: token.focalSize || 'middle',
+              alignRight: token.focalAlignRight ?? true,
+              delay: 0,
+            };
             break;
           case 'tag':
             yield {
@@ -202,6 +211,9 @@ export class BreatheRhythmEngine extends HTMLElement {
               delay: token.delay,
               param: token.param,
             };
+            break;
+          default:
+            yield { type: 'char', lineIndex: l, value: token.value, delay: token.delay };
             break;
         }
       }
@@ -271,6 +283,9 @@ export class BreatheRhythmEngine extends HTMLElement {
           break;
         case 'tag':
           this.renderer.appendTag(cmd.lineIndex, cmd.tag, cmd.value, cmd.delay, cmd.param);
+          break;
+        case 'focal':
+          this.renderer.triggerFocal(cmd.lineIndex, cmd.symbol, cmd.size, cmd.alignRight);
           break;
       }
 
@@ -412,7 +427,7 @@ export class BreatheRhythmEngine extends HTMLElement {
   public disconnectedCallback (): void {
     this.abortController?.abort();
     this.stopRenderLoop();
-    this.renderer?.dispose();
+    this.renderer?.dispose(true);
     window.removeEventListener('resize', this.boundResizeCanvas);
     document.removeEventListener('visibilitychange', this.boundVisibilityChange);
   }
