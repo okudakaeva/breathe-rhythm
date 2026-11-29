@@ -1,4 +1,4 @@
-import { BRContext, BREngineConfig } from '../types.ts';
+import { BRContext, BREngineConfig, BRRGB } from '../types.ts';
 import { BRTags } from '../br_tags.ts';
 import { BRAccentsBase, BRRenderSegment } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
@@ -30,7 +30,7 @@ interface BRPulseStyleOptions {
   useBounce?: boolean;
 }
 
-const CONFIG = {
+const CFG = {
   DOT_BLUR: 14,
   MIN_ALPHA: 0.005,
   MIN_OPACITY: 0.01,
@@ -178,31 +178,31 @@ export class BRAccentsSyllabic {
 
   private static drawSingleSyllable (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       text: string,
       textWidth: number,
       p: number,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
       minScale: number,
       bounceAmp: number
   ): number {
+    const dpr = brDict['DPR']
     const ease = BRAccentsBase.easeOutCubic(p);
     const scale = minScale + (1 - minScale) * ease + Math.sin(p * Math.PI) * bounceAmp;
 
-    BRAccentsBase.drawStyledText(ctx, text, {
+    BRAccentsBase.drawStyledText(ctx, cfg, text, {
       x: startX,
       y,
-      rgbVal,
+      rgb,
       alpha: baseOpacity * ease,
-      shadowColor: config.shadowColor,
-      shadowBlur: Math.sin(p * Math.PI) * CONFIG.SINGLE_SYLLABLE.glowBlurMax * dpr,
+      glowColor: cfg.accentColor,
+      glowBlur: Math.sin(p * Math.PI) * CFG.SINGLE_SYLLABLE.glowBlurMax * dpr,
       scale,
       pivotX: startX + textWidth / 2,
-      pivotY: y - CONFIG.PIVOT_Y_OFFSET,
+      pivotY: y - CFG.PIVOT_Y_OFFSET,
     });
 
     return textWidth;
@@ -210,7 +210,6 @@ export class BRAccentsSyllabic {
 
   private static forEachSyllableSlice (
       ctx: BRContext,
-      dpr: number,
       segment: BRRenderSegment,
       parts: string[],
       startX: number,
@@ -220,8 +219,9 @@ export class BRAccentsSyllabic {
       tailCompress: number,
       onSlice: (slice: BRSyllableSliceContext) => void
   ): void {
+    const dpr = brDict['DPR'];
     const count = parts.length;
-    const bleed = CONFIG.SLICE_BLEED;
+    const bleed = CFG.SLICE_BLEED;
     let cursorX = startX;
     let logicalOffset = 0;
 
@@ -230,7 +230,7 @@ export class BRAccentsSyllabic {
       const startThreshold = count > 1 ? (i / count) * spreadRatio : 0;
       const localT = BRAccentsBase.clamp01((progress - startThreshold) / (1 - startThreshold * tailCompress));
 
-      if (localT > CONFIG.MIN_ALPHA) {
+      if (localT > CFG.MIN_ALPHA) {
         const sprite = segment.sprite;
         const glyphStart = sprite!.padX + logicalOffset;
         const sliceLeft = Math.max(0, glyphStart - bleed);
@@ -255,19 +255,19 @@ export class BRAccentsSyllabic {
 
   private static renderSyllabicPulseBase (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
       opts: BRPulseStyleOptions = {}
   ): BRPulseRenderState {
-    const cfg = CONFIG.PULSE_BASE;
-    const smolderAlpha = opts.smolderAlpha ?? cfg.defaultSmolderAlpha;
-    const pauseWeight = opts.pauseWeight ?? cfg.defaultPauseWeight;
-    const accentWeight = opts.accentWeight ?? cfg.defaultAccentWeight;
+    const _CFG = CFG.PULSE_BASE;
+    const dpr = brDict['DPR'];
+    const smolderAlpha = opts.smolderAlpha ?? _CFG.defaultSmolderAlpha;
+    const pauseWeight = opts.pauseWeight ?? _CFG.defaultPauseWeight;
+    const accentWeight = opts.accentWeight ?? _CFG.defaultAccentWeight;
     const useBounce = opts.useBounce ?? false;
 
     const parts = this.getSyllables(segment);
@@ -281,7 +281,7 @@ export class BRAccentsSyllabic {
     const preCount = accentIdx;
     const postCount = count - 1 - accentIdx;
     const actualPauseWeight = hasCustomAccent && preCount > 0 ? pauseWeight : 0;
-    const totalWeight = preCount + actualPauseWeight + accentWeight + postCount * cfg.postStepWeight;
+    const totalWeight = preCount + actualPauseWeight + accentWeight + postCount * _CFG.postStepWeight;
 
     const preEnd = preCount / totalWeight;
     const pauseEnd = (preCount + actualPauseWeight) / totalWeight;
@@ -311,21 +311,21 @@ export class BRAccentsSyllabic {
           const ease = BRAccentsBase.easeOutCubic(stepPhase);
           const pulse = Math.sin(stepPhase * Math.PI);
 
-          BRAccentsBase.drawStyledText(ctx, part, {
+          BRAccentsBase.drawStyledText(ctx, cfg, part, {
             x: cursorX,
             y,
-            rgbVal,
-            alpha: baseOpacity * (cfg.preStepMinAlpha + (1 - cfg.preStepMinAlpha) * ease),
-            shadowColor: config.shadowColor,
-            shadowBlur: pulse * (useBounce ? cfg.preStepGlowBounce : cfg.preStepGlowPlain) * dpr,
-            scale: useBounce ? cfg.preStepMinScale + (1 - cfg.preStepMinScale) * ease + pulse * cfg.preStepBounceAmp : 1,
+            rgb,
+            alpha: baseOpacity * (_CFG.preStepMinAlpha + (1 - _CFG.preStepMinAlpha) * ease),
+            glowColor: cfg.accentColor,
+            glowBlur: pulse * (useBounce ? _CFG.preStepGlowBounce : _CFG.preStepGlowPlain) * dpr,
+            scale: useBounce ? _CFG.preStepMinScale + (1 - _CFG.preStepMinScale) * ease + pulse * _CFG.preStepBounceAmp : 1,
             pivotX: cursorX + partW / 2,
           });
         } else {
-          BRAccentsBase.drawStyledText(ctx, part, {
+          BRAccentsBase.drawStyledText(ctx, cfg, part, {
             x: cursorX,
             y,
-            rgbVal,
+            rgb,
             alpha: baseOpacity * smolderAlpha,
           });
         }
@@ -342,14 +342,14 @@ export class BRAccentsSyllabic {
       activeW = ctx.measureText(parts[activeStep]).width;
       activeX = startX + preW - activeW;
 
-      BRAccentsBase.drawStyledText(ctx, preText, {
+      BRAccentsBase.drawStyledText(ctx, cfg, preText, {
         x: startX,
         y,
-        rgbVal,
-        alpha: baseOpacity * (smolderAlpha - (useBounce ? pauseT * cfg.pauseFadeDrop : 0)),
-        shadowColor: config.shadowColor,
-        shadowBlur: useBounce ? cfg.pauseGlowBlur * dpr : 0,
-        scale: useBounce ? 1 - Math.sin(pauseT * Math.PI) * cfg.pauseDipAmp : 1,
+        rgb,
+        alpha: baseOpacity * (smolderAlpha - (useBounce ? pauseT * _CFG.pauseFadeDrop : 0)),
+        glowColor: cfg.textColor,
+        glowBlur: useBounce ? _CFG.pauseGlowBlur * dpr : 0,
+        scale: useBounce ? 1 - Math.sin(pauseT * Math.PI) * _CFG.pauseDipAmp : 1,
         pivotX: startX + preW / 2,
       });
     } else if (p < accentEnd) {
@@ -364,13 +364,13 @@ export class BRAccentsSyllabic {
       if (preCount > 0) {
         const preText = parts.slice(0, preCount).join('');
         const preW = ctx.measureText(preText).width;
-        BRAccentsBase.drawStyledText(ctx, preText, {
+        BRAccentsBase.drawStyledText(ctx, cfg, preText, {
           x: startX,
           y,
-          rgbVal,
+          rgb,
           alpha: baseOpacity * (smolderAlpha + (1 - smolderAlpha) * ease),
-          shadowColor: config.shadowColor,
-          shadowBlur: ignitionFlash * cfg.ignitionPreGlow * dpr,
+          glowColor: cfg.textColor,
+          glowBlur: ignitionFlash * _CFG.ignitionPreGlow * dpr,
         });
         cursorX += preW;
       }
@@ -380,14 +380,14 @@ export class BRAccentsSyllabic {
       activeX = cursorX;
       activeW = segment.syllableWidths?.[accentIdx] ?? ctx.measureText(accentPart).width;
 
-      BRAccentsBase.drawStyledText(ctx, accentPart, {
+      BRAccentsBase.drawStyledText(ctx, cfg, accentPart, {
         x: cursorX,
         y,
-        rgbVal,
+        rgb,
         alpha: baseOpacity * ease,
-        shadowColor: config.shadowColor,
-        shadowBlur: (cfg.accentBaseGlow + ignitionFlash * cfg.accentPeakGlow) * dpr,
-        scale: useBounce ? cfg.accentMinScale + (1 - cfg.accentMinScale) * ease + ignitionFlash * cfg.accentBounceAmp : 1,
+        glowColor: cfg.textColor,
+        glowBlur: (_CFG.accentBaseGlow + ignitionFlash * _CFG.accentPeakGlow) * dpr,
+        scale: useBounce ? _CFG.accentMinScale + (1 - _CFG.accentMinScale) * ease + ignitionFlash * _CFG.accentBounceAmp : 1,
         pivotX: cursorX + activeW / 2,
       });
     } else {
@@ -395,10 +395,10 @@ export class BRAccentsSyllabic {
 
       const beforePostText = parts.slice(0, accentIdx + 1).join('');
 
-      BRAccentsBase.drawStyledText(ctx, beforePostText, {
+      BRAccentsBase.drawStyledText(ctx, cfg, beforePostText, {
         x: startX,
         y,
-        rgbVal,
+        rgb,
         alpha: baseOpacity,
       });
 
@@ -426,10 +426,10 @@ export class BRAccentsSyllabic {
 
           const ease = k === activePostStep ? BRAccentsBase.easeOutCubic(stepPhase) : 1;
 
-          BRAccentsBase.drawStyledText(ctx, part, {
+          BRAccentsBase.drawStyledText(ctx, cfg, part, {
             x: cursorX,
             y,
-            rgbVal,
+            rgb,
             alpha: baseOpacity * ease,
           });
 
@@ -446,52 +446,58 @@ export class BRAccentsSyllabic {
   // ============================================================================
   public static drawFire (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      flameWaves: number = CONFIG.FIRE.flameWaves,
-      flameLiftY: number = CONFIG.FIRE.flameLiftY,
-      smolderAlpha: number = CONFIG.FIRE.smolderAlpha
   ): number {
-    const cfg = CONFIG.FIRE;
+    const _CFG = CFG.FIRE;
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const sprite = segment.sprite;
     const p = BRAccentsBase.clamp01(segment.progress);
 
     if (!sprite) {
-      return BRAccentsBase.fallbackText(ctx, segment.text, startX, y, rgbVal, baseOpacity * p);
+      return BRAccentsBase.fallbackText(ctx, cfg, segment.text, startX, y, rgb, baseOpacity * p);
     }
 
     const parts = this.getSyllables(segment);
-    const fontSize = BRUtils.extractFontSize(config.font);
+    const fontSize = BRUtils.extractFontSize(cfg.font);
 
     ctx.save();
-    this.forEachSyllableSlice(ctx, dpr, segment, parts, startX, y, p, cfg.spreadRatio, cfg.tailCompress, (s) => {
-      for (let w = 0; w < flameWaves; w++) {
-        const waveDelay = w * cfg.waveDelayStep;
-        const waveT = BRAccentsBase.clamp01((s.localT - waveDelay) / (1 - waveDelay));
-        if (waveT <= 0 || waveT >= 1) {
-          continue;
+    this.forEachSyllableSlice(
+        ctx,
+        segment,
+        parts,
+        startX,
+        y,
+        p,
+        _CFG.spreadRatio,
+        _CFG.tailCompress,
+        (s) => {
+          for (let w = 0; w < _CFG.flameWaves; w++) {
+            const waveDelay = w * _CFG.waveDelayStep;
+            const waveT = BRAccentsBase.clamp01((s.localT - waveDelay) / (1 - waveDelay));
+            if (waveT <= 0 || waveT >= 1) {
+              continue;
+            }
+            const easeWave = 1 - Math.pow(1 - waveT, _CFG.waveEasePower);
+            const reachMult = 1 + w * _CFG.waveReachStep;
+            const scale = 1 + easeWave * _CFG.waveScaleBoost * reachMult;
+            const waveAlpha = Math.pow(1 - waveT, _CFG.waveFadePower) * (_CFG.waveMaxAlpha / (1 + w * _CFG.waveReachStep));
+            if (waveAlpha > CFG.MIN_OPACITY) {
+              const waveX = s.drawBaseX + easeWave * _CFG.waveDriftX * reachMult - (s.sliceLogicalW * (scale - 1)) * _CFG.waveScalePivotX;
+              const waveY = s.drawBaseY - fontSize * _CFG.waveHeightOffsetRatio - easeWave * _CFG.flameLiftY * reachMult - (sprite.height * (scale - 1)) * 0.5;
+              ctx.globalAlpha = baseOpacity * waveAlpha;
+              ctx.drawImage(sprite.glowCanvas, s.srcX, 0, s.srcW, sprite.canvas.height, waveX, waveY, s.sliceLogicalW * scale, sprite.height * scale);
+            }
+          }
         }
-        const easeWave = 1 - Math.pow(1 - waveT, cfg.waveEasePower);
-        const reachMult = 1 + w * cfg.waveReachStep;
-        const scale = 1 + easeWave * cfg.waveScaleBoost * reachMult;
-        const waveAlpha = Math.pow(1 - waveT, cfg.waveFadePower) * (cfg.waveMaxAlpha / (1 + w * cfg.waveReachStep));
-        if (waveAlpha > CONFIG.MIN_OPACITY) {
-          const waveX = s.drawBaseX + easeWave * cfg.waveDriftX * reachMult - (s.sliceLogicalW * (scale - 1)) * cfg.waveScalePivotX;
-          const waveY = s.drawBaseY - fontSize * cfg.waveHeightOffsetRatio - easeWave * flameLiftY * reachMult - (sprite.height * (scale - 1)) * 0.5;
-          ctx.globalAlpha = baseOpacity * waveAlpha;
-          ctx.drawImage(sprite.glowCanvas, s.srcX, 0, s.srcW, sprite.canvas.height, waveX, waveY, s.sliceLogicalW * scale, sprite.height * scale);
-        }
-      }
-    });
+    );
     ctx.restore();
     ctx.save();
-    this.renderSyllabicPulseBase(ctx, config, dpr, segment, startX, y, rgbVal, baseOpacity, { smolderAlpha });
+    this.renderSyllabicPulseBase(ctx, cfg, segment, startX, y, rgb, baseOpacity, { smolderAlpha: _CFG.smolderAlpha });
     ctx.restore();
 
     return fullTextWidth;
@@ -499,30 +505,40 @@ export class BRAccentsSyllabic {
 
   public static drawPulse (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      pauseWeight: number = CONFIG.PULSE.pauseWeight,
-      accentWeight: number = CONFIG.PULSE.accentWeight
   ): number {
+    const _CFG = CFG.PULSE;
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const parts = this.getSyllables(segment);
     const p = BRAccentsBase.clamp01(segment.progress);
 
     if (parts.length === 1) {
-      const singleCfg = CONFIG.SINGLE_SYLLABLE;
-      return this.drawSingleSyllable(ctx, config, dpr, segment.text, textWidth, p, startX, y, rgbVal, baseOpacity, singleCfg.minScale, singleCfg.bounceAmp);
+      const _cfg = CFG.SINGLE_SYLLABLE;
+      return this.drawSingleSyllable(
+          ctx,
+          cfg,
+          segment.text,
+          textWidth,
+          p,
+          startX,
+          y,
+          rgb,
+          baseOpacity,
+          _cfg.minScale,
+          _cfg.bounceAmp
+      );
     }
 
     ctx.save();
-    this.renderSyllabicPulseBase(ctx, config, dpr, segment, startX, y, rgbVal, baseOpacity, {
-      smolderAlpha: CONFIG.PULSE.smolderAlpha,
-      pauseWeight,
-      accentWeight,
+    this.renderSyllabicPulseBase(ctx, cfg, segment, startX, y, rgb, baseOpacity, {
+      smolderAlpha: _CFG.smolderAlpha,
+      pauseWeight: _CFG.pauseWeight,
+      accentWeight: _CFG.accentWeight,
       useBounce: true,
     });
     ctx.restore();
@@ -532,17 +548,15 @@ export class BRAccentsSyllabic {
 
   public static drawRipple (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      ringsCount: number = CONFIG.RIPPLE.ringsCount,
-      waveWidth: number = CONFIG.RIPPLE.waveWidth
   ): number {
-    const cfg = CONFIG.RIPPLE;
+    const _CFG = CFG.RIPPLE;
+    const dpr = brDict['DPR'];
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const parts = this.getSyllables(segment);
     const sprite = segment.sprite;
@@ -560,13 +574,13 @@ export class BRAccentsSyllabic {
       epicentreX = accW + (segment.syllableWidths?.[epicentreIdx] ?? ctx.measureText(parts[epicentreIdx]).width) / 2;
     }
 
-    const travelDistance = Math.max(fullTextWidth - epicentreX, cfg.minTravelDist) + cfg.travelPad;
-    const waveRadius = p * travelDistance * cfg.waveSpeedMult;
+    const travelDistance = Math.max(fullTextWidth - epicentreX, _CFG.minTravelDist) + _CFG.travelPad;
+    const waveRadius = p * travelDistance * _CFG.waveSpeedMult;
     ctx.save();
 
     if (sprite) {
-      for (let ring = 0; ring < ringsCount; ring++) {
-        const ringDelay = ring * cfg.ringDelayStep;
+      for (let ring = 0; ring < _CFG.ringsCount; ring++) {
+        const ringDelay = ring * _CFG.ringDelayStep;
         const ringT = BRAccentsBase.clamp01((p - ringDelay) / (1 - ringDelay));
 
         if (ringT <= 0 || ringT >= 1) {
@@ -574,13 +588,13 @@ export class BRAccentsSyllabic {
         }
 
         const easeRing = BRAccentsBase.easeOutQuad(ringT);
-        const scaleX = 1 + easeRing * cfg.ringScaleXBoost * (1 + ring * cfg.ringReachStep);
-        const scaleY = 1 + easeRing * cfg.ringScaleYBoost * (1 + ring * cfg.ringReachStep);
-        const ringAlpha = Math.pow(1 - ringT, cfg.ringFadePower) * (cfg.ringMaxAlpha / (1 + ring * cfg.ringAlphaStep));
+        const scaleX = 1 + easeRing * _CFG.ringScaleXBoost * (1 + ring * _CFG.ringReachStep);
+        const scaleY = 1 + easeRing * _CFG.ringScaleYBoost * (1 + ring * _CFG.ringReachStep);
+        const ringAlpha = Math.pow(1 - ringT, _CFG.ringFadePower) * (_CFG.ringMaxAlpha / (1 + ring * _CFG.ringAlphaStep));
 
-        if (ringAlpha > CONFIG.MIN_OPACITY) {
+        if (ringAlpha > CFG.MIN_OPACITY) {
           const pivotX = startX + epicentreX;
-          const pivotY = y - CONFIG.PIVOT_Y_OFFSET;
+          const pivotY = y - CFG.PIVOT_Y_OFFSET;
           ctx.save();
           ctx.translate(pivotX, pivotY);
           ctx.scale(scaleX, scaleY);
@@ -593,7 +607,7 @@ export class BRAccentsSyllabic {
     }
 
     const chars = Array.from(segment.text);
-    const baseReveal = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / cfg.textRevealDur));
+    const baseReveal = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.textRevealDur));
     let cursorX = startX;
 
     for (let c = 0; c < chars.length; c++) {
@@ -603,26 +617,26 @@ export class BRAccentsSyllabic {
       const distForward = charCenterRel - epicentreX;
       let crestFactor = 0;
 
-      if (distForward >= -waveWidth * cfg.backCrestRatio) {
+      if (distForward >= -_CFG.waveWidth * _CFG.backCrestRatio) {
         const crestDelta = Math.abs(distForward - waveRadius);
 
-        if (crestDelta < waveWidth) {
-          crestFactor = Math.cos((crestDelta / waveWidth) * (Math.PI / 2)) * (1 - p * cfg.crestFadeRatio);
+        if (crestDelta < _CFG.waveWidth) {
+          crestFactor = Math.cos((crestDelta / _CFG.waveWidth) * (Math.PI / 2)) * (1 - p * _CFG.crestFadeRatio);
         }
       }
-      const liftY = -crestFactor * cfg.crestLiftY;
-      const scale = 1 + crestFactor * cfg.crestScaleBoost;
+      const liftY = -crestFactor * _CFG.crestLiftY;
+      const scale = 1 + crestFactor * _CFG.crestScaleBoost;
 
-      BRAccentsBase.drawStyledText(ctx, ch, {
+      BRAccentsBase.drawStyledText(ctx, cfg, ch, {
         x: cursorX,
         y: y + liftY,
-        rgbVal,
+        rgb,
         alpha: baseOpacity * baseReveal,
-        shadowColor: config.shadowColor,
-        shadowBlur: crestFactor * cfg.crestGlowBlur * dpr,
+        glowColor: cfg.accentColor,
+        glowBlur: crestFactor * _CFG.crestGlowBlur * dpr,
         scale,
         pivotX: cursorX + chW / 2,
-        pivotY: y - CONFIG.PIVOT_Y_OFFSET + liftY,
+        pivotY: y - CFG.PIVOT_Y_OFFSET + liftY,
       });
       cursorX += chW;
     }
@@ -634,46 +648,44 @@ export class BRAccentsSyllabic {
 
   public static drawSparkle (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      sparklesCount: number = CONFIG.SPARKLE.defaultCount
   ): number {
-    const cfg = CONFIG.SPARKLE;
+    const _CFG = CFG.SPARKLE;
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
-    const fontSize = BRUtils.extractFontSize(config.font);
+    const fontSize = BRUtils.extractFontSize(cfg.font);
 
     ctx.save();
 
-    const state = this.renderSyllabicPulseBase(ctx, config, dpr, segment, startX, y, rgbVal, baseOpacity);
+    const state = this.renderSyllabicPulseBase(ctx, cfg, segment, startX, y, rgb, baseOpacity);
     const zoneX = state.isIgnited ? startX : state.activeX;
-    const zoneW = state.isIgnited ? fullTextWidth : Math.max(cfg.minZoneWidth, state.activeW);
-    const baseCount = BRAccentsBase.isMobileViewport() ? Math.round(sparklesCount * brDict['MOBILE_PARTICLE_RATIO']) : sparklesCount;
-    const count = state.isIgnited ? baseCount * cfg.ignitedCountMult : baseCount;
-    const fadeOut = state.isIgnited ? Math.max(0, 1 - state.stepPhase * cfg.fadeOutSpeed) : 1;
+    const zoneW = state.isIgnited ? fullTextWidth : Math.max(_CFG.minZoneWidth, state.activeW);
+    const baseCount = BRAccentsBase.isMobileViewport() ? Math.round(_CFG.defaultCount * brDict['MOBILE_PARTICLE_RATIO']) : _CFG.defaultCount;
+    const count = state.isIgnited ? baseCount * _CFG.ignitedCountMult : baseCount;
+    const fadeOut = state.isIgnited ? Math.max(0, 1 - state.stepPhase * _CFG.fadeOutSpeed) : 1;
 
-    if (fadeOut > CONFIG.MIN_OPACITY && zoneW > 0) {
-      const dot = BRAccentsBase.getGlowDot(config.activeTextColor, CONFIG.DOT_BLUR);
+    if (fadeOut > CFG.MIN_OPACITY && zoneW > 0) {
+      const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
 
       for (let i = 0; i < count; i++) {
-        const seed = (state.activeStep + 1) * cfg.seedStepPrimary + i * cfg.seedStepSecondary;
-        const rx = Math.abs(Math.sin(seed * cfg.seedFreqX));
-        const ry = Math.abs(Math.cos(seed * cfg.seedFreqY));
-        const phase = (seed * cfg.seedPhaseMult) % (Math.PI * 2);
+        const seed = (state.activeStep + 1) * _CFG.seedStepPrimary + i * _CFG.seedStepSecondary;
+        const rx = Math.abs(Math.sin(seed * _CFG.seedFreqX));
+        const ry = Math.abs(Math.cos(seed * _CFG.seedFreqY));
+        const phase = (seed * _CFG.seedPhaseMult) % (Math.PI * 2);
         const blink = Math.sin(state.stepPhase * Math.PI * 2 + phase);
 
-        if (blink <= cfg.blinkThreshold) {
+        if (blink <= _CFG.blinkThreshold) {
           continue;
         }
 
-        const sparkleAlpha = Math.pow((blink - cfg.blinkThreshold) / (1 - cfg.blinkThreshold), cfg.blinkPower) * fadeOut;
+        const sparkleAlpha = Math.pow((blink - _CFG.blinkThreshold) / (1 - _CFG.blinkThreshold), _CFG.blinkPower) * fadeOut;
         const px = zoneX + rx * zoneW;
-        const py = y - fontSize * (cfg.yBaseRatio + ry * cfg.ySpreadRatio);
-        const radius = (cfg.radiusBase + (i % cfg.radiusVariants) * cfg.radiusStep) * (cfg.radiusScaleMin + sparkleAlpha * cfg.radiusScaleBoost);
+        const py = y - fontSize * (_CFG.yBaseRatio + ry * _CFG.ySpreadRatio);
+        const radius = (_CFG.radiusBase + (i % _CFG.radiusVariants) * _CFG.radiusStep) * (_CFG.radiusScaleMin + sparkleAlpha * _CFG.radiusScaleBoost);
         BRAccentsBase.drawGlowDot(ctx, dot, px, py, radius, baseOpacity * sparkleAlpha);
       }
     }
@@ -685,49 +697,47 @@ export class BRAccentsSyllabic {
 
   public static drawOrbit (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      firefliesCount: number = CONFIG.ORBIT.defaultCount
   ): number {
-    const cfg = CONFIG.ORBIT;
+    const _CFG = CFG.ORBIT;
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
-    const fontSize = BRUtils.extractFontSize(config.font);
+    const fontSize = BRUtils.extractFontSize(cfg.font);
 
     ctx.save();
 
-    const state = this.renderSyllabicPulseBase(ctx, config, dpr, segment, startX, y, rgbVal, baseOpacity);
+    const state = this.renderSyllabicPulseBase(ctx, cfg, segment, startX, y, rgb, baseOpacity);
     const centerX = state.activeX + state.activeW / 2;
-    const centerY = y - fontSize * cfg.centerYRatio;
-    const fadeOut = state.isIgnited ? Math.max(0, 1 - state.stepPhase * cfg.fadeOutSpeed) : 1;
-    const actualCount = BRAccentsBase.isMobileViewport() ? Math.max(cfg.minMobileCount, Math.round(firefliesCount * brDict['MOBILE_PARTICLE_RATIO'])) : firefliesCount;
+    const centerY = y - fontSize * _CFG.centerYRatio;
+    const fadeOut = state.isIgnited ? Math.max(0, 1 - state.stepPhase * _CFG.fadeOutSpeed) : 1;
+    const actualCount = BRAccentsBase.isMobileViewport() ? Math.max(_CFG.minMobileCount, Math.round(_CFG.defaultCount * brDict['MOBILE_PARTICLE_RATIO'])) : _CFG.defaultCount;
 
-    if (fadeOut > CONFIG.MIN_OPACITY && state.activeW > 0) {
-      const dot = BRAccentsBase.getGlowDot(config.activeTextColor, CONFIG.DOT_BLUR);
+    if (fadeOut > CFG.MIN_OPACITY && state.activeW > 0) {
+      const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
       const easeIn = BRAccentsBase.easeOutCubic(state.stepPhase);
-      const orbitRadiusX = (state.activeW * 0.5 + cfg.orbitPadX) * (cfg.orbitExpandStart - cfg.orbitExpandShrink * easeIn);
-      const orbitRadiusY = (fontSize * cfg.orbitYRatio + cfg.orbitPadY) * (cfg.orbitExpandStart - cfg.orbitExpandShrink * easeIn);
+      const orbitRadiusX = (state.activeW * 0.5 + _CFG.orbitPadX) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
+      const orbitRadiusY = (fontSize * _CFG.orbitYRatio + _CFG.orbitPadY) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
 
       for (let i = 0; i < actualCount; i++) {
-        const seed = (state.activeStep + 1) * cfg.seedStepPrimary + i * cfg.seedStepSecondary;
-        const slowAngle = (i / actualCount) * Math.PI * 2 + state.stepPhase * (cfg.angleSpeedBase + (i % 2) * cfg.angleSpeedAlt);
-        const driftX = Math.sin(state.stepPhase * cfg.driftFreqX + seed) * cfg.driftAmpX;
-        const driftY = Math.cos(state.stepPhase + seed * cfg.driftFreqY) * cfg.driftAmpY;
+        const seed = (state.activeStep + 1) * _CFG.seedStepPrimary + i * _CFG.seedStepSecondary;
+        const slowAngle = (i / actualCount) * Math.PI * 2 + state.stepPhase * (_CFG.angleSpeedBase + (i % 2) * _CFG.angleSpeedAlt);
+        const driftX = Math.sin(state.stepPhase * _CFG.driftFreqX + seed) * _CFG.driftAmpX;
+        const driftY = Math.cos(state.stepPhase + seed * _CFG.driftFreqY) * _CFG.driftAmpY;
         const px = centerX + Math.cos(slowAngle) * orbitRadiusX + driftX;
         const py = centerY + Math.sin(slowAngle) * orbitRadiusY + driftY;
-        const glowPulse = cfg.pulseBase + cfg.pulseAmp * Math.sin(segment.progress * cfg.pulseFreq + seed);
-        const lifeAlpha = Math.sin(Math.min(1, state.stepPhase * cfg.lifeSpeed) * Math.PI);
-        const particleAlpha = lifeAlpha * fadeOut * glowPulse * cfg.maxAlpha;
+        const glowPulse = _CFG.pulseBase + _CFG.pulseAmp * Math.sin(segment.progress * _CFG.pulseFreq + seed);
+        const lifeAlpha = Math.sin(Math.min(1, state.stepPhase * _CFG.lifeSpeed) * Math.PI);
+        const particleAlpha = lifeAlpha * fadeOut * glowPulse * _CFG.maxAlpha;
 
-        if (particleAlpha <= CONFIG.MIN_OPACITY) {
+        if (particleAlpha <= CFG.MIN_OPACITY) {
           continue;
         }
 
-        BRAccentsBase.drawGlowDot(ctx, dot, px, py, cfg.radiusBase + (i % cfg.radiusVariants) * cfg.radiusStep, baseOpacity * particleAlpha);
+        BRAccentsBase.drawGlowDot(ctx, dot, px, py, _CFG.radiusBase + (i % _CFG.radiusVariants) * _CFG.radiusStep, baseOpacity * particleAlpha);
       }
     }
 

@@ -3,7 +3,7 @@ import { brDict } from './br_dictionary.ts';
 
 export interface BRTagMeta {
   type: BREffectType;
-  calcDuration: (text: string, config: BRParserConfig, param?: string) => number;
+  calcDuration: (text: string, cfg: BRParserConfig, param?: string) => number;
 }
 
 export class BRTags {
@@ -119,7 +119,7 @@ export class BRTags {
     return this.registry[tag]?.type ?? 'simple';
   }
 
-  public static calcDuration (tag: string, text: string, config: BRParserConfig, param?: string): number {
+  public static calcDuration (tag: string, text: string, cfg: BRParserConfig, param?: string): number {
     const meta = this.registry[tag];
     const type = meta?.type ?? 'simple';
 
@@ -132,8 +132,8 @@ export class BRTags {
 
     return Math.round(
         meta
-            ? meta.calcDuration(text, config, param)
-            : Math.max(brDict['DEFAULT_MIN_DURATION'], text.length * config.char + brDict['DEFAULT_PAD_DURATION'])
+            ? meta.calcDuration(text, cfg, param)
+            : Math.max(brDict['DEFAULT_MIN_DURATION'], text.length * cfg.char + brDict['DEFAULT_PAD_DURATION'])
     );
   }
 

@@ -24,11 +24,10 @@ export type BRSceneCommand =
 
 const BR_ENGINE_CONFIG: BREngineConfig = {
   bgColor: brDict['OVERLAY'],
-  textColor: 140,
-  activeTextColor: '#ffffff',
-  shadowColor: '#ffffff',
-  finishedShadowColor: '#f0f0f0',
+  textColor: brDict['WHITE'],
+  fadeColor: brDict['FADE'],
   accentColor: brDict['ACCENT'],
+  finishedShadowColor: brDict['BASE'],
   font: `${brDict['BASE_FONT_WEIGHT']} ${brDict['BASE_FONT_SIZE']}px ${brDict['BASE_FONT']}`,
   paddingX: 80,
   paddingBottom: brDict['BTN_SIZE'] + brDict['TOOLBAR_BOTTOM'],

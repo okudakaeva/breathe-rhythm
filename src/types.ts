@@ -2,17 +2,17 @@ export type BRTokenType = 'char' | 'hellip' | 'dash' | 'pause' | 'effect' | 'end
 export type BREffectType = 'syllabic' | 'mask' | 'particles' | 'simple' | 'focal';
 export type BRFocalSymbol = 'bloom' | 'tear' | 'star' | 'rose';
 export type BRFocalSize = 'big' | 'middle' | 'small';
-export type BRColor = string | CanvasGradient | CanvasPattern;
+export type BRColor = string;
 export type BRContext = CanvasRenderingContext2D;
 export type BRTemplate = { open: string; close: string, end?: string };
+export type BRRGB = [number, number, number];
 
 export interface BREngineConfig {
-  bgColor: string;
-  textColor: number;
-  activeTextColor: string;
-  shadowColor: string;
-  accentColor: string;
-  finishedShadowColor: string;
+  bgColor: BRColor;
+  textColor: BRColor;
+  fadeColor: BRColor;
+  accentColor: BRColor;
+  finishedShadowColor: BRColor;
   font: string;
   paddingX: number;
   paddingBottom: number;

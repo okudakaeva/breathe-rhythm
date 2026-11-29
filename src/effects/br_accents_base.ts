@@ -1,4 +1,4 @@
-import { BRColor, BRContext, BRCtxMetrics, BREffectType } from '../types.ts';
+import { BRColor, BRContext, BRCtxMetrics, BREffectType, BREngineConfig, BRRGB } from '../types.ts';
 import { brDict } from '../br_dictionary.ts';
 import { BRUtils } from '../br_utils';
 
@@ -73,18 +73,17 @@ export interface BRRenderSegment {
 export interface BRTextDrawOptions {
   x: number;
   y: number;
-  rgbVal: number;
+  rgb: BRRGB;
   alpha: number;
-  shadowColor?: BRColor;
-  shadowBlur?: number;
+  glowColor?: BRColor;
+  glowBlur?: number;
   scale?: number;
   pivotX?: number;
   pivotY?: number;
 }
 
-const CONFIG = {
+const CFG = {
   CORE_RADIUS: 4,
-  DEFAULT_COLOR: '#ffffff',
   DEFAULT_PIVOT_Y_OFFSET: 8,
   SPRITE_PAD_Y_RATIO: 0.9,
   MIN_OPACITY: 0.01,
@@ -114,35 +113,37 @@ export class BRAccentsBase {
 
   public static fallbackText (
       ctx: BRContext,
+      cfg: BREngineConfig,
       text: string,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       alpha: number
   ): number {
     const width = ctx.measureText(text).width;
 
-    this.drawStyledText(ctx, text, { x: startX, y, rgbVal, alpha });
+    this.drawStyledText(ctx, cfg, text, { x: startX, y, rgb, alpha });
 
     return width;
   }
 
-  public static drawStyledText (ctx: BRContext, text: string, opts: BRTextDrawOptions): void {
+  public static drawStyledText (ctx: BRContext, cfg: BREngineConfig, text: string, opts: BRTextDrawOptions): void {
     ctx.save();
 
     if (opts.scale !== undefined && opts.scale !== 1) {
       const px = opts.pivotX ?? opts.x;
-      const py = opts.pivotY ?? opts.y - CONFIG.DEFAULT_PIVOT_Y_OFFSET;
+      const py = opts.pivotY ?? opts.y - CFG.DEFAULT_PIVOT_Y_OFFSET;
       ctx.translate(px, py);
       ctx.scale(opts.scale, opts.scale);
       ctx.translate(-px, -py);
     }
 
-    ctx.fillStyle = `rgba(${ opts.rgbVal }, ${ opts.rgbVal }, ${ opts.rgbVal }, ${ opts.alpha })`;
+    const [r, g, b] = opts.rgb;
+    ctx.fillStyle = `rgba(${ r }, ${ g }, ${ b }, ${ opts.alpha })`;
 
-    if (opts.shadowBlur && opts.shadowBlur > 0) {
-      ctx.shadowColor = (opts.shadowColor ?? CONFIG.DEFAULT_COLOR) as string;
-      ctx.shadowBlur = opts.shadowBlur;
+    if (opts.glowBlur && opts.glowBlur > 0) {
+      ctx.shadowColor = cfg.accentColor;
+      ctx.shadowBlur = opts.glowBlur;
     } else {
       ctx.shadowBlur = 0;
     }
@@ -153,9 +154,9 @@ export class BRAccentsBase {
 
   public static createTextSprite (
       ctx: BRContext,
+      cfg: BREngineConfig,
       metrix: BRCtxMetrics,
       text: string,
-      color: string = CONFIG.DEFAULT_COLOR,
       glowBlur: number = brDict['SPRITE_GLOW_BLUR']
   ): BRTextSprite {
     ctx.font = metrix.font;
@@ -166,7 +167,7 @@ export class BRAccentsBase {
     const fontSize = BRUtils.extractFontSize(metrix.font);
 
     const padX = brDict['SPRITE_PAD_X'];
-    const padY = Math.ceil(fontSize * CONFIG.SPRITE_PAD_Y_RATIO);
+    const padY = Math.ceil(fontSize * CFG.SPRITE_PAD_Y_RATIO);
     const width = Math.max(brDict['SPRITE_MIN_SIZE'], textWidth + padX * 2);
     const height = Math.max(brDict['SPRITE_MIN_SIZE'], Math.ceil(fontSize * brDict['SPRITE_LINE_RATIO']) + padY * 2);
     const baselineY = padY + fontSize;
@@ -184,9 +185,9 @@ export class BRAccentsBase {
         octx.letterSpacing = metrix.letterSpacing;
         octx.textAlign = 'left';
         octx.textBaseline = 'alphabetic';
-        octx.fillStyle = color;
+        octx.fillStyle = withGlow ? cfg.accentColor : cfg.textColor;
         if (withGlow) {
-          octx.shadowColor = color;
+          octx.shadowColor = cfg.accentColor;
           octx.shadowBlur = glowBlur;
         }
         octx.fillText(text, padX, baselineY);
@@ -227,10 +228,11 @@ export class BRAccentsBase {
 
   public static drawTextReveal (
       ctx: BRContext,
+      cfg: BREngineConfig,
       text: string,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
       progress: number,
       revealStart: number,
@@ -238,26 +240,27 @@ export class BRAccentsBase {
   ): void {
     const reveal = this.clamp01((progress - revealStart) / (1 - revealStart));
 
-    if (reveal <= CONFIG.MIN_OPACITY) {
+    if (reveal <= CFG.MIN_OPACITY) {
       return;
     }
 
     const ease = useCubic ? this.easeOutCubic(reveal) : this.easeOutQuad(reveal);
 
-    this.drawStyledText(ctx, text, {
+    this.drawStyledText(ctx, cfg, text, {
       x: startX,
       y,
-      rgbVal,
+      rgb,
       alpha: baseOpacity * ease,
     });
   }
 
   public static drawCharReveal (
       ctx: BRContext,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
       progress: number,
       opts: {
@@ -267,10 +270,10 @@ export class BRAccentsBase {
         alphaMod?: (ease: number) => number;
       } = {}
   ): void {
-    const defaults = CONFIG.CHAR_REVEAL;
-    const spreadRatio = opts.spreadRatio ?? defaults.spreadRatio;
-    const startOffset = opts.startOffset ?? defaults.startOffset;
-    const revealDur = opts.revealDur ?? defaults.revealDur;
+    const _CFG = CFG.CHAR_REVEAL;
+    const spreadRatio = opts.spreadRatio ?? _CFG.spreadRatio;
+    const startOffset = opts.startOffset ?? _CFG.startOffset;
+    const revealDur = opts.revealDur ?? _CFG.revealDur;
 
     const chars = Array.from(segment.text);
     const total = Math.max(1, chars.length);
@@ -282,13 +285,13 @@ export class BRAccentsBase {
       const charStart = (total > 1 ? (c / total) * spreadRatio : 0) + startOffset;
       const charReveal = this.clamp01((progress - charStart) / revealDur);
 
-      if (charReveal > CONFIG.MIN_OPACITY) {
+      if (charReveal > CFG.MIN_OPACITY) {
         const ease = this.easeOutQuad(charReveal);
         const alpha = opts.alphaMod ? opts.alphaMod(ease) : ease;
-        this.drawStyledText(ctx, ch, {
+        this.drawStyledText(ctx, cfg, ch, {
           x: cursorX,
           y,
-          rgbVal,
+          rgb,
           alpha: baseOpacity * alpha,
         });
       }
@@ -299,10 +302,11 @@ export class BRAccentsBase {
 
   public static drawMaskOrFallback (
       ctx: BRContext,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
       render: (grains: BRMaskParticle[], textWidth: number) => void
   ): number {
@@ -310,7 +314,7 @@ export class BRAccentsBase {
     const grains = segment.grains;
 
     if (!grains || grains.length === 0) {
-      return this.fallbackText(ctx, segment.text, startX, y, rgbVal, baseOpacity * segment.progress);
+      return this.fallbackText(ctx, cfg, segment.text, startX, y, rgb, baseOpacity * segment.progress);
     }
 
     render(grains, textWidth);
@@ -326,7 +330,10 @@ export class BRAccentsBase {
     return window.innerWidth < brDict['MOBILE_BREAKPOINT'] || navigator.maxTouchPoints > 0;
   }
 
-  public static getGlowDot (color: string = CONFIG.DEFAULT_COLOR, blur: number = CONFIG.DEFAULT_DOT_BLUR): { canvas: HTMLCanvasElement; size: number } {
+  public static getGlowDot (
+      color: string = brDict['ACCENT'],
+      blur: number = CFG.DEFAULT_DOT_BLUR
+  ): { canvas: HTMLCanvasElement; size: number } {
     const key = `${ color }_${ blur }`;
     const cached = this.glowDotCache.get(key);
 
@@ -335,7 +342,7 @@ export class BRAccentsBase {
     }
 
     const dpr = brDict['DPR'];
-    const size = Math.ceil((CONFIG.CORE_RADIUS + blur) * 2);
+    const size = Math.ceil((CFG.CORE_RADIUS + blur) * 2);
     const canvas = document.createElement('canvas');
     const octx = canvas.getContext(brDict['CONTEXT']);
 
@@ -348,7 +355,7 @@ export class BRAccentsBase {
       octx.shadowColor = color;
       octx.shadowBlur = blur;
       octx.beginPath();
-      octx.arc(size / 2, size / 2, CONFIG.CORE_RADIUS, 0, Math.PI * 2);
+      octx.arc(size / 2, size / 2, CFG.CORE_RADIUS, 0, Math.PI * 2);
       octx.fill();
     }
 
@@ -367,11 +374,11 @@ export class BRAccentsBase {
       radius: number,
       alpha: number
   ): void {
-    if (alpha <= CONFIG.MIN_ALPHA) {
+    if (alpha <= CFG.MIN_ALPHA) {
       return;
     }
 
-    const drawSize = dot.size * (radius / CONFIG.CORE_RADIUS);
+    const drawSize = dot.size * (radius / CFG.CORE_RADIUS);
 
     ctx.globalAlpha = alpha;
     ctx.drawImage(dot.canvas, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);

@@ -1,4 +1,4 @@
-import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol } from './types.ts';
+import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from './types.ts';
 import { BRAccentsBase, BREffects, BRRenderSegment } from './effects/br_effects.ts';
 import { brDict } from './br_dictionary.ts';
 import { BRUtils } from './br_utils';
@@ -16,6 +16,8 @@ export class BRRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly engineConfig: BREngineConfig;
   private readonly wordFinishedTest: RegExp;
+  private readonly textRgb: BRRGB;
+  private readonly fadeRgb: BRRGB;
 
   private readonly lines: RenderLine[] = [];
   private metrics: BRCtxMetrics = { font: '', letterSpacing: '', paddingX: 0, lineHeight: 0, initialY: 0 };
@@ -24,7 +26,7 @@ export class BRRenderer {
   private currentScrollY: number = 0;
   private isFinished: boolean = false;
   private isRunning: boolean = false;
-  private dpr: number = 1;
+  private dpr: number = brDict['DPR'];
   private lastDrawTime: number = performance.now();
 
   constructor (initializer: {
@@ -34,10 +36,12 @@ export class BRRenderer {
     wordFinishedTest: RegExp;
   }) {
     this.canvas = initializer.canvas;
-    this.ctx = this.canvas.getContext(brDict['CONTEXT'])!;
+    this.ctx = initializer.canvas.getContext(brDict['CONTEXT'])!;
     this.lines = initializer.lines;
     this.engineConfig = initializer.engineConfig;
     this.wordFinishedTest = initializer.wordFinishedTest;
+    this.textRgb = BRUtils.parseColorRgb(initializer.engineConfig.textColor);
+    this.fadeRgb = BRUtils.parseColorRgb(initializer.engineConfig.fadeColor);
 
     this.reset();
     this.updateResponsiveMetrics();
@@ -90,7 +94,7 @@ export class BRRenderer {
     return line.fadeFactor;
   }
 
-  private getLineShadowBlur (fadeFactor: number): number {
+  private getLineGlowBlur (fadeFactor: number): number {
     if (this.isFinished && fadeFactor < 0.4) {
       return Math.sin((fadeFactor / 0.4) * Math.PI) * this.engineConfig.maxShadowBlur;
     }
@@ -110,19 +114,20 @@ export class BRRenderer {
     this.ctx.shadowColor = 'transparent';
   }
 
-  private drawActiveWord (text: string, x: number, y: number, rgbVal: number, opacity: number): void {
+  private drawActiveWord (text: string, x: number, y: number, rgb: BRRGB, opacity: number): void {
     const lastSpaceIdx = text.lastIndexOf(' ');
     const stableText = lastSpaceIdx !== -1 ? text.substring(0, lastSpaceIdx + 1) : '';
     const activeWord = lastSpaceIdx !== -1 ? text.substring(lastSpaceIdx + 1) : text;
 
     if (this.wordFinishedTest.test(activeWord)) {
-      this.drawStaticLine(text, x, y, rgbVal, opacity, 0);
+      this.drawStaticLine(text, x, y, rgb, opacity);
       return;
     }
 
     const stableWidth = stableText.length > 0 ? this.ctx.measureText(stableText).width : 0;
 
-    this.ctx.fillStyle = `rgba(${ rgbVal }, ${ rgbVal }, ${ rgbVal }, ${ opacity })`;
+    const [r, g, b] = rgb;
+    this.ctx.fillStyle = `rgba(${ r }, ${ g }, ${ b }, ${ opacity })`;
     this.ctx.shadowBlur = 0;
 
     if (stableText.length > 0) {
@@ -130,21 +135,22 @@ export class BRRenderer {
     }
 
     this.ctx.save();
-    this.ctx.fillStyle = this.engineConfig.activeTextColor;
-    this.ctx.shadowColor = this.engineConfig.shadowColor;
+    this.ctx.fillStyle = this.engineConfig.textColor;
+    this.ctx.shadowColor = this.engineConfig.textColor;
     this.ctx.shadowBlur = brDict['ACTIVE_WORD_GLOW'] * this.dpr;
     this.ctx.fillText(activeWord, x + stableWidth, y);
     this.ctx.restore();
   }
 
-  private drawStaticLine (text: string, x: number, y: number, rgbVal: number, opacity: number, shadowBlur: number): void {
-    this.ctx.fillStyle = `rgba(${ rgbVal }, ${ rgbVal }, ${ rgbVal }, ${ opacity })`;
+  private drawStaticLine (text: string, x: number, y: number, rgb: BRRGB, opacity: number, glowBlur: number = 0): void {
+    const [r, g, b] = rgb;
+    this.ctx.fillStyle = `rgba(${ r }, ${ g }, ${ b }, ${ opacity })`;
     this.ctx.shadowColor = this.engineConfig.finishedShadowColor;
-    this.ctx.shadowBlur = shadowBlur * this.dpr;
+    this.ctx.shadowBlur = glowBlur * this.dpr;
     this.ctx.fillText(text, x, y);
   }
 
-  private drawSegmentedLine (line: RenderLine, x: number, y: number, rgbVal: number, opacity: number): void {
+  private drawSegmentedLine (line: RenderLine, x: number, y: number, rgb: BRRGB, opacity: number): void {
     let cursorX = x;
     const now = performance.now();
 
@@ -153,20 +159,20 @@ export class BRRenderer {
       const isLastSegment = s === line.segments.length - 1;
 
       if (seg.progress < 1) {
-        cursorX += BREffects.drawSegment(this.ctx, this.engineConfig, this.dpr, seg, cursorX, y, rgbVal, opacity);
+        cursorX += BREffects.drawSegment(this.ctx, this.engineConfig, seg, cursorX, y, rgb, opacity);
       } else if (!seg.tag && isLastSegment && line.isTyping && !this.isFinished) {
-        this.drawActiveWord(seg.text, cursorX, y, rgbVal, opacity);
+        this.drawActiveWord(seg.text, cursorX, y, rgb, opacity);
         seg.totalWidth ??= this.ctx.measureText(seg.text).width;
         cursorX += seg.totalWidth;
       } else {
-        let segRgb = rgbVal;
+        let segRgb = rgb;
 
         if (seg.tag && seg.finishedAt !== undefined) {
           const settleT = Math.min(1, (now - seg.finishedAt) / brDict['SETTLE_DURATION']);
-          segRgb = Math.round(255 + (rgbVal - 255) * settleT);
+          segRgb = BRUtils.mixColorRgb(this.textRgb, rgb, settleT);
         }
 
-        this.drawStaticLine(seg.text, cursorX, y, segRgb, opacity, 0);
+        this.drawStaticLine(seg.text, cursorX, y, segRgb, opacity);
         seg.totalWidth ??= this.ctx.measureText(seg.text).width;
         cursorX += seg.totalWidth;
       }
@@ -212,7 +218,7 @@ export class BRRenderer {
       const y = this.metrics.initialY + (this.activeLineIdx * this.metrics.lineHeight) - this.currentScrollY + 15;
       const spreadX = Math.min(brDict['FLASH_MIN_SPREAD'], this.logicalWidth - this.metrics.paddingX * 2);
 
-      BREffects.triggerFlash(this.ctx, x, y, spreadX, brDict['FLASH_COUNT']);
+      BREffects.triggerFlash(this.ctx,this.engineConfig, x, y, spreadX, brDict['FLASH_COUNT']);
     }
   }
 
@@ -273,17 +279,17 @@ export class BRRenderer {
       }
 
       const t = this.updateLineFadeFactor(line, i);
-      const shadowBlur = this.getLineShadowBlur(t);
-      const rgbVal = Math.round(this.engineConfig.textColor + (255 - this.engineConfig.textColor) * t);
+      const glowBlur = this.getLineGlowBlur(t);
+      const rgb = BRUtils.mixColorRgb(this.fadeRgb, this.textRgb, t);
       const opacity = brDict['DIMMED_LINE_OPACITY'] + ((1 - brDict['DIMMED_LINE_OPACITY']) * t);
       const hasAnimatedTag = line.segments.some(seg => Boolean(seg.tag));
 
       if (hasAnimatedTag && !this.isFinished) {
-        this.drawSegmentedLine(line, x, y, rgbVal, opacity);
+        this.drawSegmentedLine(line, x, y, rgb, opacity);
       } else if (line.isTyping && line.rendered.length > 0 && !this.isFinished) {
-        this.drawActiveWord(line.rendered, x, y, rgbVal, opacity);
+        this.drawActiveWord(line.rendered, x, y, rgb, opacity);
       } else {
-        this.drawStaticLine(line.rendered, x, y, rgbVal, opacity, shadowBlur);
+        this.drawStaticLine(line.rendered, x, y, rgb, opacity, glowBlur);
       }
     }
 
@@ -306,8 +312,8 @@ export class BRRenderer {
     let letterSpacing = fontSize * this.engineConfig.letterSpacing;
 
     if (this.lines.length > 0) {
-      this.ctx.font = `${fontWeight} ${ fontSize }px ${ fontFamily }`;
-      this.ctx.letterSpacing = `${letterSpacing}px`;
+      this.ctx.font = `${ fontWeight } ${ fontSize }px ${ fontFamily }`;
+      this.ctx.letterSpacing = `${ letterSpacing }px`;
       const longestLineWidth = Math.max(
           0,
           ...this.lines.map(line => this.ctx.measureText(line.text).width)
@@ -321,8 +327,8 @@ export class BRRenderer {
     const fontRatio = fontSize / baseFontSize;
 
     this.metrics = {
-      font: `${fontWeight} ${ fontSize }px ${ fontFamily }`,
-      letterSpacing: `${letterSpacing}px`,
+      font: `${ fontWeight } ${ fontSize }px ${ fontFamily }`,
+      letterSpacing: `${ letterSpacing }px`,
       paddingX,
       lineHeight: Math.max(brDict['MIN_LINE_HEIGHT'], Math.round(this.engineConfig.lineHeight * fontRatio)),
       initialY: Math.max(brDict['MIN_INITIAL_Y'], Math.round(this.engineConfig.initialY * scale)),
@@ -340,9 +346,9 @@ export class BRRenderer {
           BRAccentsBase.disposeTextSprite(seg.sprite);
           seg.sprite = BRAccentsBase.createTextSprite(
               this.ctx,
+              this.engineConfig,
               this.metrics,
               seg.text,
-              this.engineConfig.activeTextColor,
           );
         }
       });
@@ -387,7 +393,7 @@ export class BRRenderer {
     line.rendered += text;
     line.isTyping = true;
 
-    const segment = BREffects.createSegment(this.ctx, this.metrics, tag, text, duration, param, this.engineConfig.activeTextColor);
+    const segment = BREffects.createSegment(this.ctx, this.engineConfig, this.metrics, tag, text, duration, param);
     line.segments.push(segment);
   }
 
@@ -420,7 +426,7 @@ export class BRRenderer {
   }
 
   public dispose (destroy: boolean = false): void {
-    BREffects.reset(this.engineConfig,!destroy);
+    BREffects.reset(this.engineConfig, !destroy);
 
     this.lines.forEach(line => {
       line.segments.forEach(seg => BREffects.disposeSegment(seg));

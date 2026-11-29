@@ -118,6 +118,7 @@ export interface BRDictionary {
   readonly NEON: string;
   readonly WHITE: string;
   readonly MUTED: string;
+  readonly FADE: string;
   readonly ACCENT: string;
   readonly FONT_MONO: string;
   readonly FONT_SLAB: string;
@@ -136,6 +137,7 @@ type CssTokenKeys =
     | 'NEON'
     | "WHITE"
     | "MUTED"
+    | "FADE"
     | 'ACCENT'
     | 'FONT_MONO'
     | 'FONT_SLAB'

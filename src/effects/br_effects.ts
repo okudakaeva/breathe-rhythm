@@ -1,4 +1,4 @@
-import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol } from '../types.ts';
+import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from '../types.ts';
 import { BRParticle } from './br_particle.ts';
 import { BRTags } from '../br_tags.ts';
 import { BRAccentsBase, BRRenderSegment } from './br_accents_base.ts';
@@ -18,12 +18,11 @@ export {
 
 type BRSegmentDrawer = (
     ctx: BRContext,
-    config: BREngineConfig,
-    dpr: number,
+    cfg: BREngineConfig,
     segment: BRRenderSegment,
     startX: number,
     y: number,
-    rgbVal: number,
+    rgb: BRRGB,
     baseOpacity: number
 ) => number;
 
@@ -62,23 +61,23 @@ export class BREffects {
     return this._particles.length > 0 || this._focals.length > 0;
   }
 
-  public static reset (config: BREngineConfig, prerender: boolean = true): void {
+  public static reset (cfg: BREngineConfig, prerender: boolean = true): void {
     this._particles = [];
     this._focals = [];
 
     if (prerender) {
-      BRAccentsFocal.preload(config.accentColor);
+      BRAccentsFocal.preload(cfg.accentColor);
     }
   }
 
   public static createSegment (
       ctx: BRContext,
+      cfg: BREngineConfig,
       metrix: BRCtxMetrics,
       tag: string,
       text: string,
       duration: number,
       param?: string,
-      activeColor: string = '#ffffff'
   ): BRRenderSegment {
     ctx.font = metrix.font;
     ctx.letterSpacing = metrix.letterSpacing;
@@ -121,14 +120,14 @@ export class BREffects {
         break;
       }
       case 'syllabic': {
-        segment.sprite = BRAccentsBase.createTextSprite(ctx, metrix, text, activeColor);
+        segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, text);
         const syllables = BRTags.splitIntoSyllables(text);
         segment.syllables = syllables;
         segment.syllableWidths = syllables.map(s => ctx.measureText(s).width);
         break;
       }
       case 'simple': {
-        segment.sprite = BRAccentsBase.createTextSprite(ctx, metrix, text, activeColor);
+        segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, text);
         break;
       }
     }
@@ -153,30 +152,31 @@ export class BREffects {
 
   public static drawSegment (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number
   ): number {
     const drawer = segment.tag ? this.drawers[segment.tag] : undefined;
+
     if (drawer) {
-      return drawer(ctx, config, dpr, segment, startX, y, rgbVal, baseOpacity);
+      return drawer(ctx, cfg, segment, startX, y, rgb, baseOpacity);
     }
 
-    return BRAccentsBase.fallbackText(ctx, segment.text, startX, y, rgbVal, baseOpacity * segment.progress);
+    return BRAccentsBase.fallbackText(ctx, cfg, segment.text, startX, y, rgb, baseOpacity * segment.progress);
   }
 
   public static triggerFlash (
       ctx: BRContext,
+      cfg: BREngineConfig,
       centerX: number,
       centerY: number,
       spreadX: number,
       count: number = 60
   ): void {
-    this._particles.push(...BRAccentsParticle.createFlashParticles(ctx, centerX, centerY, spreadX, count));
+    this._particles.push(...BRAccentsParticle.createFlashParticles(ctx, cfg, centerX, centerY, spreadX, count));
   }
 
   public static drawParticles (ctx: BRContext): void {
@@ -204,7 +204,7 @@ export class BREffects {
     this._focals.push(BRAccentsFocal.createInstance(symbol, size, x, y, charWidth, alignRightEdge));
   }
 
-  public static drawFocals (ctx: BRContext, config: BREngineConfig, dt: number): void {
+  public static drawFocals (ctx: BRContext, cfg: BREngineConfig, dt: number): void {
     if (this._focals.length === 0) {
       return;
     }
@@ -214,7 +214,7 @@ export class BREffects {
       if (dt > 0) {
         inst.progress = Math.min(1, inst.progress + dt / inst.duration);
       }
-      BRAccentsFocal.draw(ctx, config, inst);
+      BRAccentsFocal.draw(ctx, cfg, inst);
       return inst.progress < 1;
     });
     ctx.restore();
