@@ -98,8 +98,6 @@ export interface BRDictionary {
   readonly RIPPLE_PAD_DURATION: number;
   readonly SYLLABIC_PAD_DURATION: number;
   readonly SYLLABIC_RATIO: number;
-  readonly BLOOM_PAD_DURATION: number;
-  readonly TEAR_PAD_DURATION: number;
   readonly SLOW_PRE_PAUSE: number;
 
   // ID's в HTML
@@ -244,8 +242,6 @@ const entries = {
   RIPPLE_PAD_DURATION: 420,
   SYLLABIC_PAD_DURATION: 350,
   SYLLABIC_RATIO: 4,
-  BLOOM_PAD_DURATION: 900,
-  TEAR_PAD_DURATION: 1000,
   SLOW_PRE_PAUSE: 150,
 
   // ID's в HTML
