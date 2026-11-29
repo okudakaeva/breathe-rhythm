@@ -137,6 +137,7 @@ type CssTokenKeys =
     | 'NEON'
     | "WHITE"
     | "MUTED"
+    | "DISSOLVED"
     | "FADE"
     | 'ACCENT'
     | 'FONT_MONO'

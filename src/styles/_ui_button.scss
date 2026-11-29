@@ -9,8 +9,8 @@
 ui-button {
   &::part(button) {
     background: transparent;
-    color: var(--neon);
-    border: 1px solid var(--neon);
+    color: var(--dissolved);
+    border: 1px solid var(--dissolved);
     cursor: pointer;
     transition: all var(--transition-fast);
     width: var(--btn-size);
@@ -21,9 +21,10 @@ ui-button {
     align-items: center;
 
     &:hover:not(:disabled) {
-      background: var(--neon);
+      background: var(--muted);
+      border-color: var(--dissolved);
       color: var(--bgr);
-      box-shadow: 0 0 15px var(--neon);
+      box-shadow: 0 0 15px rgb(from var(--dissolved) r g b / 0.35);
     }
 
     &:disabled {
@@ -47,10 +48,14 @@ ui-button {
     &::part(button) {
       width: var(--btn-size-lg);
       height: var(--btn-size-lg);
+      color: var(--neon);
+      border-color: var(--neon);
       border-width: 2px;
       box-shadow: 0 0 18px rgb(from var(--neon) r g b / 0.2), inset 0 0 12px rgb(from var(--neon) r g b / 0.12);
 
       &:hover:not(:disabled) {
+        background: var(--neon);
+        border-color: var(--neon);
         box-shadow: 0 0 28px var(--neon);
         transform: scale(1.05);
       }
@@ -58,6 +63,16 @@ ui-button {
       @include m.landscape-compact {
         width: var(--btn-size-lg-mobile);
         height: var(--btn-size-lg-mobile);
+      }
+    }
+
+    &.activated {
+      &::part(button):not(:disabled) {
+        background: var(--neon);
+        border-color: var(--neon);
+        color: var(--bgr);
+        box-shadow: 0 0 32px rgb(from var(--neon) r g b / 0.65);
+        transform: scale(0.95);
       }
     }
 

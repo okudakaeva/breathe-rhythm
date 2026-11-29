@@ -46,7 +46,7 @@ interface BRFocalPetal {
 
 const CFG = {
   SVG_VIEWBOX_SIZE: 48,
-  SPRITE_GLOW_PAD: 6,
+  SPRITE_GLOW_PAD: 5,
   MIN_ALPHA: 0.01,
   MIN_SCALE: 0.02,
   MIN_RADIUS: 0.2,
@@ -61,9 +61,9 @@ const CFG = {
   },
 
   SPRITE: {
-    mobileBlurRatio: 0.55,
-    smallStarBlur: 5,
-    defaultBlur: 7,
+    mobileBlurRatio: 0.35,
+    smallStarBlur: 3.5,
+    defaultBlur: 5.,
     mobileFlowerScale: 0.7,
   },
 
@@ -89,9 +89,9 @@ const CFG = {
 
   TEAR: {
     bottomLineOffsetY: 8,
-    mobileBlurRatio: 0.5,
-    dotBlur: { smallMobile: 5, smallDesktop: 7, defaultMobile: 7, defaultDesktop: 10 },
-    glowBlur: { small: 3, default: 5 },
+    mobileBlurRatio: 0.35,
+    dotBlur: { smallMobile: 3.5, smallDesktop: 5, defaultMobile: 5.5, defaultDesktop: 7.5 },
+    glowBlur: { small: 2, default: 3.5 },
     radius: { big: 4.2, middle: 3.2, small: 1.3 },
     swellEnd: { big: 0.26, middle: 0.24, small: 0.18 },
     fallEnd: { big: 0.78, middle: 0.72, small: 0.62 },
