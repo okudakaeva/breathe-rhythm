@@ -192,6 +192,7 @@ export class BRAccentsSyllabic {
     const dpr = brDict['DPR']
     const ease = BRAccentsBase.easeOutCubic(p);
     const scale = minScale + (1 - minScale) * ease + Math.sin(p * Math.PI) * bounceAmp;
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     BRAccentsBase.drawStyledText(ctx, cfg, text, {
       x: startX,
@@ -202,7 +203,7 @@ export class BRAccentsSyllabic {
       glowBlur: Math.sin(p * Math.PI) * CFG.SINGLE_SYLLABLE.glowBlurMax * dpr,
       scale,
       pivotX: startX + textWidth / 2,
-      pivotY: y - CFG.PIVOT_Y_OFFSET,
+      pivotY: y - CFG.PIVOT_Y_OFFSET * fontScale,
     });
 
     return textWidth;
@@ -463,7 +464,8 @@ export class BRAccentsSyllabic {
     }
 
     const parts = this.getSyllables(segment);
-    const fontSize = BRUtils.extractFontSize(cfg.font);
+    const fontSize = BRUtils.extractFontSize(ctx.font);
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     ctx.save();
     this.forEachSyllableSlice(
@@ -488,7 +490,7 @@ export class BRAccentsSyllabic {
             const waveAlpha = Math.pow(1 - waveT, _CFG.waveFadePower) * (_CFG.waveMaxAlpha / (1 + w * _CFG.waveReachStep));
             if (waveAlpha > CFG.MIN_OPACITY) {
               const waveX = s.drawBaseX + easeWave * _CFG.waveDriftX * reachMult - (s.sliceLogicalW * (scale - 1)) * _CFG.waveScalePivotX;
-              const waveY = s.drawBaseY - fontSize * _CFG.waveHeightOffsetRatio - easeWave * _CFG.flameLiftY * reachMult - (sprite.height * (scale - 1)) * 0.5;
+              const waveY = s.drawBaseY - fontSize * _CFG.waveHeightOffsetRatio - easeWave * _CFG.flameLiftY * fontScale * reachMult - (sprite.height * (scale - 1)) * 0.5;
               ctx.globalAlpha = baseOpacity * waveAlpha;
               ctx.drawImage(sprite.glowCanvas, s.srcX, 0, s.srcW, sprite.canvas.height, waveX, waveY, s.sliceLogicalW * scale, sprite.height * scale);
             }
@@ -563,6 +565,7 @@ export class BRAccentsSyllabic {
     const p = BRAccentsBase.clamp01(segment.progress);
     const epicentreIdx = this.parseSyllableParam(segment.param, parts.length);
     let epicentreX = 0;
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     if (epicentreIdx !== null) {
       let accW = 0;
@@ -594,7 +597,7 @@ export class BRAccentsSyllabic {
 
         if (ringAlpha > CFG.MIN_OPACITY) {
           const pivotX = startX + epicentreX;
-          const pivotY = y - CFG.PIVOT_Y_OFFSET;
+          const pivotY = y - CFG.PIVOT_Y_OFFSET * fontScale;
           ctx.save();
           ctx.translate(pivotX, pivotY);
           ctx.scale(scaleX, scaleY);
@@ -624,7 +627,7 @@ export class BRAccentsSyllabic {
           crestFactor = Math.cos((crestDelta / _CFG.waveWidth) * (Math.PI / 2)) * (1 - p * _CFG.crestFadeRatio);
         }
       }
-      const liftY = -crestFactor * _CFG.crestLiftY;
+      const liftY = -crestFactor * _CFG.crestLiftY * fontScale;
       const scale = 1 + crestFactor * _CFG.crestScaleBoost;
 
       BRAccentsBase.drawStyledText(ctx, cfg, ch, {
@@ -636,7 +639,7 @@ export class BRAccentsSyllabic {
         glowBlur: crestFactor * _CFG.crestGlowBlur * dpr,
         scale,
         pivotX: cursorX + chW / 2,
-        pivotY: y - CFG.PIVOT_Y_OFFSET + liftY,
+        pivotY: y - CFG.PIVOT_Y_OFFSET * fontScale + liftY,
       });
       cursorX += chW;
     }
@@ -657,7 +660,7 @@ export class BRAccentsSyllabic {
   ): number {
     const _CFG = CFG.SPARKLE;
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
-    const fontSize = BRUtils.extractFontSize(cfg.font);
+    const fontSize = BRUtils.extractFontSize(ctx.font);
 
     ctx.save();
 
@@ -706,7 +709,8 @@ export class BRAccentsSyllabic {
   ): number {
     const _CFG = CFG.ORBIT;
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
-    const fontSize = BRUtils.extractFontSize(cfg.font);
+    const fontSize = BRUtils.extractFontSize(ctx.font);
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     ctx.save();
 
@@ -719,8 +723,8 @@ export class BRAccentsSyllabic {
     if (fadeOut > CFG.MIN_OPACITY && state.activeW > 0) {
       const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
       const easeIn = BRAccentsBase.easeOutCubic(state.stepPhase);
-      const orbitRadiusX = (state.activeW * 0.5 + _CFG.orbitPadX) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
-      const orbitRadiusY = (fontSize * _CFG.orbitYRatio + _CFG.orbitPadY) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
+      const orbitRadiusX = (state.activeW * 0.5 + _CFG.orbitPadX * fontScale) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
+      const orbitRadiusY = (fontSize * _CFG.orbitYRatio + _CFG.orbitPadY * fontScale) * (_CFG.orbitExpandStart - _CFG.orbitExpandShrink * easeIn);
 
       for (let i = 0; i < actualCount; i++) {
         const seed = (state.activeStep + 1) * _CFG.seedStepPrimary + i * _CFG.seedStepSecondary;

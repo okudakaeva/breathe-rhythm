@@ -228,6 +228,7 @@ export class BRAccentsSimple {
   ): number {
     const _CFG = CFG.MIRROR;
     const p = BRAccentsBase.clamp01(segment.progress);
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
     const accentRgb = BRUtils.parseColorRgb(cfg.accentColor);
 
     return this.forEachCharStep(
@@ -254,8 +255,8 @@ export class BRAccentsSimple {
           if (reflectionLife > CFG.MIN_OPACITY) {
             const rippleOffsetY = Math.sin(
                 p * Math.PI * _CFG.rippleFreq + index * _CFG.rippleCharPhase
-            ) * _CFG.rippleAmp * (1 - localT * _CFG.rippleDamping);
-            const reflectionY = y + _CFG.offsetY + rippleOffsetY;
+            ) * (_CFG.rippleAmp * fontScale) * (1 - localT * _CFG.rippleDamping);
+            const reflectionY = y + _CFG.offsetY * fontScale + rippleOffsetY;
 
             ctx.save();
             ctx.translate(0, reflectionY);
@@ -381,6 +382,7 @@ export class BRAccentsSimple {
   ): number {
     const _CFG = CFG.GROW;
     const p = BRAccentsBase.clamp01(segment.progress);
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     return this.forEachCharStep(
         ctx,
@@ -401,7 +403,7 @@ export class BRAccentsSimple {
             alpha: baseOpacity * ease,
             scale,
             pivotX: cursorX + chW / 2,
-            pivotY: y - CFG.PIVOT_Y_OFFSET,
+            pivotY: y - CFG.PIVOT_Y_OFFSET * fontScale,
           });
         }
     );

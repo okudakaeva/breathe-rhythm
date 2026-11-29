@@ -383,4 +383,8 @@ export class BRAccentsBase {
     ctx.globalAlpha = alpha;
     ctx.drawImage(dot.canvas, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);
   }
+
+  public static getFontScale (font: string): number {
+    return BRUtils.extractFontSize(font) / brDict['BASE_FONT_SIZE'];
+  }
 }

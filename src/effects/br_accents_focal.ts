@@ -64,8 +64,7 @@ const CFG = {
     mobileBlurRatio: 0.55,
     smallStarBlur: 5,
     defaultBlur: 7,
-    mobileFlowerScale: 0.8,
-    mobileFlowerOffsetY: 3,
+    mobileFlowerScale: 0.7,
   },
 
   STAR_ANIM: {
@@ -369,10 +368,10 @@ export class BRAccentsFocal {
     return petals;
   }
 
-  private static getAnchorPos (inst: BRFocalInstance): { cx: number; cy: number } {
+  private static getAnchorPos (inst: BRFocalInstance, fontScale: number): { cx: number; cy: number } {
     const preset = SYMBOL_CFG[inst.symbol][inst.size];
-    const cx = inst.x + (inst.alignRightEdge ? inst.charWidth + preset.offsetX : inst.charWidth * 0.5);
-    const cy = inst.y + preset.offsetY;
+    const cx = inst.x + (inst.alignRightEdge ? inst.charWidth + preset.offsetX * fontScale : inst.charWidth * 0.5);
+    const cy = inst.y + preset.offsetY * fontScale;
 
     return { cx, cy };
   }
@@ -465,25 +464,26 @@ export class BRAccentsFocal {
     }
   }
 
-  private static drawTear (ctx: BRContext, color: string, inst: BRFocalInstance): void {
+  private static drawTear (ctx: BRContext, cfg: BREngineConfig, inst: BRFocalInstance): void {
     const _CFG = CFG.TEAR;
     const p = inst.progress;
-    const { cx: anchorX, cy: topY } = this.getAnchorPos(inst);
-    const bottomLineY = inst.y + _CFG.bottomLineOffsetY;
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
+    const { cx: anchorX, cy: topY } = this.getAnchorPos(inst, fontScale);
+    const bottomLineY = inst.y + _CFG.bottomLineOffsetY * fontScale;
     const dropDist = bottomLineY - topY;
     const isMobile = BRAccentsBase.isMobileViewport();
     const dotBlur = inst.size === 'small'
         ? (isMobile ? _CFG.dotBlur.smallMobile : _CFG.dotBlur.smallDesktop)
         : (isMobile ? _CFG.dotBlur.defaultMobile : _CFG.dotBlur.defaultDesktop);
-    const glowDot = BRAccentsBase.getGlowDot(color, dotBlur);
-    const baseRadius = _CFG.radius[inst.size];
+    const glowDot = BRAccentsBase.getGlowDot(cfg.accentColor, dotBlur);
+    const baseRadius = _CFG.radius[inst.size] * fontScale;
     const swellEnd = _CFG.swellEnd[inst.size];
     const fallEnd = _CFG.fallEnd[inst.size];
 
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.shadowColor = color;
+    ctx.strokeStyle = cfg.accentColor;
+    ctx.fillStyle = cfg.accentColor;
+    ctx.shadowColor = cfg.accentColor;
     ctx.shadowBlur = (inst.size === 'small' ? _CFG.glowBlur.small : _CFG.glowBlur.default) * (isMobile ? _CFG.mobileBlurRatio : 1);
 
     if (p < swellEnd) {
@@ -514,7 +514,7 @@ export class BRAccentsFocal {
         const trailLen = Math.min(_CFG.trailMaxLen, gravity * dropDist * _CFG.trailDistRatio);
         const grad = ctx.createLinearGradient(anchorX, curY - trailLen, anchorX, curY);
         grad.addColorStop(0, 'transparent');
-        grad.addColorStop(1, color);
+        grad.addColorStop(1, cfg.accentColor);
         ctx.save();
         ctx.globalAlpha = alpha * _CFG.trailAlpha[inst.size];
         ctx.strokeStyle = grad;
@@ -540,8 +540,8 @@ export class BRAccentsFocal {
     if (p >= puddleStart) {
       const puddleT = BRAccentsBase.clamp01((p - puddleStart) / (1 - puddleStart));
       const ease = BRAccentsBase.easeOutQuad(puddleT);
-      const maxRx = _CFG.puddleMaxRx[inst.size];
-      const maxRy = _CFG.puddleMaxRy[inst.size];
+      const maxRx = _CFG.puddleMaxRx[inst.size] * fontScale;
+      const maxRy = _CFG.puddleMaxRy[inst.size] * fontScale;
       ctx.globalAlpha = _CFG.puddleOuterAlpha * (1 - ease);
       ctx.lineWidth = _CFG.puddleLineWidth;
       ctx.beginPath();
@@ -649,17 +649,17 @@ export class BRAccentsFocal {
 
   public static draw (ctx: BRContext, cfg: BREngineConfig, inst: BRFocalInstance): void {
     if (inst.symbol === 'tear') {
-      this.drawTear(ctx, cfg.accentColor, inst);
+      this.drawTear(ctx, cfg, inst);
       return;
     }
 
     const p = inst.progress;
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
     const preset = SYMBOL_CFG[inst.symbol][inst.size];
-    const { cx, cy } = this.getAnchorPos(inst);
+    const { cx, cy } = this.getAnchorPos(inst, fontScale);
     const isFlower = BRAccentsFocal.isFlower(inst.symbol);
     const isMobileFlower = BRAccentsBase.isMobileViewport() && isFlower;
     const sizeMult = isMobileFlower ? CFG.SPRITE.mobileFlowerScale : 1;
-    const drawCy = isMobileFlower ? cy + CFG.SPRITE.mobileFlowerOffsetY : cy;
     let alpha: number;
     let scale: number;
     let angle: number;
@@ -687,7 +687,7 @@ export class BRAccentsFocal {
       const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
 
       ctx.save();
-      ctx.translate(cx, drawCy);
+      ctx.translate(cx, cy);
       ctx.rotate(angle);
       ctx.scale(scale * sizeMult * inst.flipX, scale * sizeMult * inst.flipY);
       ctx.globalAlpha = alpha;
@@ -696,7 +696,7 @@ export class BRAccentsFocal {
     }
 
     if (isFlower) {
-      this.drawPetal(ctx, cfg.accentColor, inst, cx, drawCy, sizeMult);
+      this.drawPetal(ctx, cfg.accentColor, inst, cx, cy, sizeMult);
     }
   }
 }

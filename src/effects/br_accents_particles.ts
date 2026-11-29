@@ -158,6 +158,30 @@ const CFG = {
 } as const;
 
 export class BRAccentsParticle {
+  private static forEachFlowParticle (
+      particles: BRFlowParticle[] | undefined,
+      p: number,
+      onParticle: (pt: BRFlowParticle, localT: number, ease: number, wave: number) => void
+  ): void {
+    if (!particles || particles.length === 0) {
+      return;
+    }
+
+    for (let i = 0; i < particles.length; i++) {
+      const pt = particles[i];
+      const localT = (p - pt.delayRatio) / pt.lifeWindow;
+
+      if (localT <= 0 || localT >= 1) {
+        continue;
+      }
+
+      const ease = BRAccentsBase.easeOutQuad(localT);
+      const wave = Math.sin(localT * pt.waveFreq + pt.phase) * pt.waveAmp;
+
+      onParticle(pt, localT, ease, wave);
+    }
+  }
+
   // ============================================================================
   // ПУБЛИЧНЫЙ API
   // ============================================================================
@@ -236,6 +260,7 @@ export class BRAccentsParticle {
     const chars = Array.from(segment.text);
     const totalChars = Math.max(1, chars.length);
     const fontSize = BRUtils.extractFontSize(metrix.font);
+    const fontScale = BRAccentsBase.getFontScale(metrix.font);
     const list: BRFlowParticle[] = [];
     const perCharBudget = BRAccentsBase.isMobileViewport() ? _CFG.perChar.mobile : _CFG.perChar.desktop;
     let cursorX = 0;
@@ -262,10 +287,10 @@ export class BRAccentsParticle {
             list.push({
               x: rx,
               y: ry,
-              vx: (Math.random() - cfg.vxBias) * cfg.vxRange,
-              vy: -(cfg.vyMin + Math.random() * cfg.vyRange),
+              vx: (Math.random() - cfg.vxBias) * cfg.vxRange * fontScale,
+              vy: -(cfg.vyMin + Math.random() * cfg.vyRange) * fontScale,
               size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-              waveAmp: cfg.waveAmpMin + Math.random() * cfg.waveAmpRange,
+              waveAmp: (cfg.waveAmpMin + Math.random() * cfg.waveAmpRange) * fontScale,
               waveFreq: (cfg.waveFreqMin + Math.random() * cfg.waveFreqRange) * Math.PI,
               phase: Math.random() * Math.PI * 2,
               delayRatio: charProgressRatio * cfg.delaySpread + Math.random() * cfg.delayJitter,
@@ -276,12 +301,12 @@ export class BRAccentsParticle {
             const cfg = _CFG.snow;
 
             list.push({
-              x: rx + (Math.random() - 0.5) * cfg.xScatter,
-              y: -fontSize * cfg.yOffsetRatio - Math.random() * cfg.yScatter,
-              vx: (Math.random() - cfg.vxBias) * cfg.vxRange,
-              vy: cfg.vyMin + Math.random() * cfg.vyRange,
+              x: rx + (Math.random() - 0.5) * cfg.xScatter * fontScale,
+              y: -fontSize * cfg.yOffsetRatio - Math.random() * cfg.yScatter * fontScale,
+              vx: (Math.random() - cfg.vxBias) * cfg.vxRange * fontScale,
+              vy: (cfg.vyMin + Math.random() * cfg.vyRange) * fontScale,
               size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-              waveAmp: cfg.waveAmpMin + Math.random() * cfg.waveAmpRange,
+              waveAmp: (cfg.waveAmpMin + Math.random() * cfg.waveAmpRange) * fontScale,
               waveFreq: (cfg.waveFreqMin + Math.random() * cfg.waveFreqRange) * Math.PI,
               phase: Math.random() * Math.PI * 2,
               delayRatio: charProgressRatio * cfg.delaySpread + Math.random() * cfg.delayJitter,
@@ -291,7 +316,7 @@ export class BRAccentsParticle {
           } else if (mode === 'sparks') {
             const cfg = _CFG.sparks;
             const angle = Math.random() * Math.PI * 2;
-            const speed = cfg.speedMin + Math.random() * cfg.speedRange;
+            const speed = (cfg.speedMin + Math.random() * cfg.speedRange) * fontScale;
 
             list.push({
               x: cursorX + chW * 0.5 + (Math.random() - 0.5) * chW * cfg.xJitterRatio,
@@ -312,13 +337,12 @@ export class BRAccentsParticle {
             list.push({
               x: rx,
               y: ry,
-              vx: cfg.vxMin + Math.random() * cfg.vxRange,
-              vy: -(cfg.vyMin + Math.random() * cfg.vyRange),
+              vx: (cfg.vxMin + Math.random() * cfg.vxRange) * fontScale,
+              vy: -(cfg.vyMin + Math.random() * cfg.vyRange) * fontScale,
               size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-              waveAmp: cfg.waveAmpMin + Math.random() * cfg.waveAmpRange,
+              waveAmp: (cfg.waveAmpMin + Math.random() * cfg.waveAmpRange) * fontScale,
               waveFreq: (cfg.waveFreqMin + Math.random() * cfg.waveFreqRange) * Math.PI,
               phase: Math.random() * Math.PI * 2,
-
               delayRatio: cfg.delayStart + charProgressRatio * cfg.delaySpread + Math.random() * cfg.delayJitter,
               lifeWindow: cfg.lifeWindow,
               alphaMax: cfg.alphaMin + Math.random() * cfg.alphaRange,
@@ -346,6 +370,7 @@ export class BRAccentsParticle {
     const chars = Array.from(segment.text);
     const total = Math.max(1, chars.length);
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
+    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     if (segment.gusts && segment.gusts.length > 0) {
       ctx.save();
@@ -392,7 +417,7 @@ export class BRAccentsParticle {
       const ease = BRAccentsBase.easeOutCubic(t);
 
       if (ease > CFG.MIN_ALPHA) {
-        const offsetX = (1 - ease) * -_CFG.driftDistance;
+        const offsetX = (1 - ease) * -_CFG.driftDistance * fontScale;
         const offsetY = Math.sin((1 - ease) * Math.PI) * -_CFG.charArcHeight * (1 - ease);
         const skew = (1 - ease) * _CFG.skewStrength;
 
@@ -426,35 +451,24 @@ export class BRAccentsParticle {
     const _CFG = CFG.EMBERS;
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const p = BRAccentsBase.clamp01(segment.progress);
-    const particles = segment.flowParticles;
 
     BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
       spreadRatio: _CFG.textSpread,
       revealDur: _CFG.textRevealDur,
     });
 
-    if (particles && particles.length > 0) {
+    if (segment.flowParticles && segment.flowParticles.length > 0) {
       const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
-
       ctx.save();
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const localT = (p - pt.delayRatio) / pt.lifeWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
-        const ease = BRAccentsBase.easeOutQuad(localT);
-        const swayX = Math.sin(localT * pt.waveFreq + pt.phase) * pt.waveAmp;
+      this.forEachFlowParticle(segment.flowParticles, p, (pt, localT, ease, swayX) => {
         const curX = startX + pt.x + pt.vx * ease + swayX;
         const curY = y + pt.y + pt.vy * ease;
         const flicker = _CFG.flickerBase + _CFG.flickerAmp * Math.sin(p * _CFG.flickerFreq + pt.phase);
         const alpha = baseOpacity * pt.alphaMax * Math.sin(localT * Math.PI) * flicker;
 
         BRAccentsBase.drawGlowDot(ctx, dot, curX, curY, pt.size * (1 - localT * _CFG.sizeShrink), alpha);
-      }
+      });
 
       ctx.restore();
     }
@@ -474,33 +488,23 @@ export class BRAccentsParticle {
     const _CFG = CFG.SNOW;
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const p = BRAccentsBase.clamp01(segment.progress);
-    const particles = segment.flowParticles;
 
     BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
       spreadRatio: _CFG.textSpread,
       revealDur: _CFG.textRevealDur,
     });
 
-    if (particles && particles.length > 0) {
+    if (segment.flowParticles && segment.flowParticles.length > 0) {
       const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
-
       ctx.save();
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const localT = (p - pt.delayRatio) / pt.lifeWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
-        const swayX = Math.sin(localT * pt.waveFreq + pt.phase) * pt.waveAmp;
+      this.forEachFlowParticle(segment.flowParticles, p, (pt, localT, _ease, swayX) => {
         const curX = startX + pt.x + pt.vx * localT + swayX;
         const curY = y + pt.y + pt.vy * localT;
         const alpha = baseOpacity * pt.alphaMax * Math.sin(localT * Math.PI);
 
         BRAccentsBase.drawGlowDot(ctx, dot, curX, curY, pt.size, alpha);
-      }
+      });
 
       ctx.restore();
     }
@@ -520,7 +524,6 @@ export class BRAccentsParticle {
     const _CFG = CFG.SPARKS;
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const p = BRAccentsBase.clamp01(segment.progress);
-    const particles = segment.flowParticles;
     const dpr = brDict['DPR'];
 
     BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
@@ -528,20 +531,12 @@ export class BRAccentsParticle {
       revealDur: _CFG.textRevealDur,
     });
 
-    if (particles && particles.length > 0) {
+    if (segment.flowParticles && segment.flowParticles.length > 0) {
       ctx.save();
       ctx.strokeStyle = cfg.accentColor;
-      ctx.fillStyle = cfg.accentColor;
       ctx.lineWidth = _CFG.lineWidth * dpr;
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const localT = (p - pt.delayRatio) / pt.lifeWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
+      this.forEachFlowParticle(segment.flowParticles, p, (pt, localT) => {
         const ease = BRAccentsBase.easeOutCubic(localT);
         const tailEase = BRAccentsBase.easeOutCubic(Math.max(0, localT - _CFG.tailLag));
         const curX = startX + pt.x + pt.vx * ease;
@@ -554,7 +549,7 @@ export class BRAccentsParticle {
         ctx.moveTo(tailX, tailY);
         ctx.lineTo(curX, curY);
         ctx.stroke();
-      }
+      });
 
       ctx.restore();
     }
@@ -573,34 +568,23 @@ export class BRAccentsParticle {
   ): number {
     const textWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const p = BRAccentsBase.clamp01(segment.progress);
-    const particles = segment.flowParticles;
 
     BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
       spreadRatio: CFG.DANDELION.textSpread,
       revealDur: CFG.DANDELION.textRevealDur,
     });
 
-    if (particles && particles.length > 0) {
+    if (segment.flowParticles && segment.flowParticles.length > 0) {
       const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
-
       ctx.save();
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const localT = (p - pt.delayRatio) / pt.lifeWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
-        const ease = BRAccentsBase.easeOutQuad(localT);
-        const swayY = Math.sin(localT * pt.waveFreq + pt.phase) * pt.waveAmp;
+      this.forEachFlowParticle(segment.flowParticles, p, (pt, localT, ease, swayY) => {
         const curX = startX + pt.x + pt.vx * ease;
         const curY = y + pt.y + pt.vy * ease + swayY;
         const alpha = baseOpacity * pt.alphaMax * Math.sin(localT * Math.PI);
 
         BRAccentsBase.drawGlowDot(ctx, dot, curX, curY, pt.size, alpha);
-      }
+      });
 
       ctx.restore();
     }
