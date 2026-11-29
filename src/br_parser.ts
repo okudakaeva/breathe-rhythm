@@ -74,14 +74,14 @@ export class BRParser {
     return Math.max(1, Math.round(result));
   }
 
-  private static scaleConfig (config: BRParserConfig, tagName: string, scale: number): BRParserConfig {
+  private static scaleConfig (cfg: BRParserConfig, tagName: string, scale: number): BRParserConfig {
     return {
-      char: this.applyTempo(config.char, tagName, scale),
-      hellip: this.applyTempo(config.hellip, tagName, scale),
-      dash: this.applyTempo(config.dash, tagName, scale),
-      ending: this.applyTempo(config.ending, tagName, scale),
-      separators: this.applyTempo(config.separators, tagName, scale),
-      colon: this.applyTempo(config.colon, tagName, scale),
+      char: this.applyTempo(cfg.char, tagName, scale),
+      hellip: this.applyTempo(cfg.hellip, tagName, scale),
+      dash: this.applyTempo(cfg.dash, tagName, scale),
+      ending: this.applyTempo(cfg.ending, tagName, scale),
+      separators: this.applyTempo(cfg.separators, tagName, scale),
+      colon: this.applyTempo(cfg.colon, tagName, scale),
     };
   }
 
@@ -89,7 +89,7 @@ export class BRParser {
       tagName: string,
       innerText: string,
       param: string | undefined,
-      config: BRParserConfig,
+      cfg: BRParserConfig,
       rules: BRParserRules
   ): BRToken[] {
     const openEsc = this.escapeRegExp(rules.pause.open);
@@ -97,7 +97,7 @@ export class BRParser {
     const pauseRegex = new RegExp(`${ openEsc }(\\d+)${ closeEsc }`, 'g');
 
     const cleanText = innerText.replace(pauseRegex, '');
-    const totalDuration = BRTags.calcDuration(tagName, cleanText, config, param);
+    const totalDuration = BRTags.calcDuration(tagName, cleanText, cfg, param);
     const totalChars = Math.max(1, cleanText.length);
 
     const result: BRToken[] = [];
@@ -153,7 +153,7 @@ export class BRParser {
       tagName: string,
       innerText: string,
       param: string | undefined,
-      config: BRParserConfig,
+      cfg: BRParserConfig,
       rules: BRParserRules,
   ): BRToken[] {
     const openEsc = this.escapeRegExp(rules.pause.open);
@@ -163,7 +163,7 @@ export class BRParser {
 
     const spec = BRCaesura.parseFocalSpec(tagName, param);
     const placements = BRCaesura.resolvePlacements(cleanText, spec);
-    const innerTokens = this.parse(innerText, config, rules);
+    const innerTokens = this.parse(innerText, cfg, rules);
 
     const placementByIndex = new Map(placements.map(p => [p.charIndex, p]));
     const placedWordIds = new Set<number>();
@@ -242,7 +242,7 @@ export class BRParser {
 
   public static parse (
       lineStr: string,
-      config: BRParserConfig = BR_PARSER_CONFIG,
+      cfg: BRParserConfig = BR_PARSER_CONFIG,
       rules: BRParserRules = BR_PARSER_RULES,
   ): BRToken[] {
     const tokens: BRToken[] = [];
@@ -271,11 +271,11 @@ export class BRParser {
               tokens.push({ type: 'pause', value: '', delay: brDict['SLOW_PRE_PAUSE'] });
             }
             const scale = this.getTempoScale(tagName, param);
-            tokens.push(...this.parse(innerText, this.scaleConfig(config, tagName, scale), rules));
+            tokens.push(...this.parse(innerText, this.scaleConfig(cfg, tagName, scale), rules));
           } else if (isFocal) {
-            tokens.push(...this.parseFocalTag(tagName, innerText, param, config, rules));
+            tokens.push(...this.parseFocalTag(tagName, innerText, param, cfg, rules));
           } else {
-            tokens.push(...this.parseTag(tagName, innerText, param, config, rules));
+            tokens.push(...this.parseTag(tagName, innerText, param, cfg, rules));
           }
 
           i += fullMatch.length;
@@ -315,33 +315,33 @@ export class BRParser {
             isClosingTagNext;
 
         if (isTrailingHellip) {
-          tokens.push({ type: 'hellip', value: '...', delay: config.hellip });
+          tokens.push({ type: 'hellip', value: '...', delay: cfg.hellip });
         } else {
           ['.', '.', '.'].forEach(ch => {
-            tokens.push({ type: 'char', value: ch, delay: config.char });
+            tokens.push({ type: 'char', value: ch, delay: cfg.char });
           });
         }
 
         i += step;
       } else if (current === ' ' && isDash && third === ' ') {
-        tokens.push({ type: 'char', value: ' ', delay: config.dash });
-        tokens.push({ type: 'dash', value: '—', delay: config.char });
-        tokens.push({ type: 'char', value: ' ', delay: config.char });
+        tokens.push({ type: 'char', value: ' ', delay: cfg.dash });
+        tokens.push({ type: 'dash', value: '—', delay: cfg.char });
+        tokens.push({ type: 'char', value: ' ', delay: cfg.char });
         i += 3;
       } else if (rules.ending.includes(current)) {
-        tokens.push({ type: 'ending', value: current, delay: config.ending });
+        tokens.push({ type: 'ending', value: current, delay: cfg.ending });
         i++;
       } else if (rules.separators.includes(current)) {
-        tokens.push({ type: 'separators', value: current, delay: config.separators });
+        tokens.push({ type: 'separators', value: current, delay: cfg.separators });
         i++;
       } else if (rules.colon.includes(current)) {
-        tokens.push({ type: 'colon', value: current, delay: config.colon });
+        tokens.push({ type: 'colon', value: current, delay: cfg.colon });
         i++;
       } else {
         tokens.push({
           type: 'char',
           value: current,
-          delay: current === ' ' ? Math.round(config.char * brDict['SPACE_DELAY_RATIO']) : config.char
+          delay: current === ' ' ? Math.round(cfg.char * brDict['SPACE_DELAY_RATIO']) : cfg.char
         });
         i++;
       }

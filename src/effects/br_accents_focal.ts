@@ -2,15 +2,6 @@ import { BRContext, BREngineConfig, BRFocalSize, BRFocalSymbol } from '../types.
 import { BRAccentsBase } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
 
-export interface BRFocalPreset {
-  offsetX: number;
-  offsetY: number;
-  duration: number;
-  swayAmp: number;
-  allowFlipX?: boolean;
-  allowFlipY?: boolean;
-}
-
 export interface BRFocalInstance {
   symbol: BRFocalSymbol;
   size: BRFocalSize;
@@ -25,33 +16,191 @@ export interface BRFocalInstance {
   spinDir: number;
   flipX: number;
   flipY: number;
+  petals?: BRFocalPetal[];
 }
 
-export interface BRFocalSprite {
+interface BRFocalPreset {
+  offsetX: number;
+  offsetY: number;
+  duration: number;
+  swayAmp: number;
+  allowFlipX?: boolean;
+  allowFlipY?: boolean;
+}
+
+interface BRFocalSprite {
   canvas: HTMLCanvasElement;
   size: number;
 }
 
-export const FOCAL_CONFIG: Record<BRFocalSymbol, Record<BRFocalSize, BRFocalPreset>> = {
+interface BRFocalPetal {
+  vx: number;
+  vy: number;
+  rotStart: number;
+  rotSpeed: number;
+  swayPhase: number;
+  scale: number;
+  delay: number;
+}
+
+
+const CFG = {
+  SVG_VIEWBOX_SIZE: 48,
+  SPRITE_GLOW_PAD: 6,
+  MIN_ALPHA: 0.01,
+  MIN_SCALE: 0.02,
+  MIN_RADIUS: 0.2,
+
+  SPAWN: {
+    tempoBase: 0.88,
+    tempoStepPrime: 37,
+    tempoBuckets: 10,
+    tempoStep: 0.032,
+    tiltPattern: [-0.22, 0.18, -0.12, 0.26, -0.05] as readonly number[],
+    swayPhaseStep: 1.35,
+  },
+
+  SPRITE: {
+    mobileBlurRatio: 0.55,
+    smallStarBlur: 5,
+    defaultBlur: 7,
+    mobileFlowerScale: 0.8,
+    mobileFlowerOffsetY: 3,
+  },
+
+  STAR_ANIM: {
+    twinkleBase: 0.88,
+    twinkleAmp: 0.12,
+    twinkleFreq: 5,
+    scaleMin: 0.35,
+    scaleGrow: 0.65,
+    growSpeed: 2.5,
+    spinSpeed: 0.32,
+  },
+
+  FLOWER_ANIM: {
+    openEnd: 0.36,
+    fadeStart: 0.52,
+    fadeDur: 0.24,
+    fadeInSpeed: 4.5,
+    witherShrink: 0.1,
+    bigRoseTiltScale: 0.45,
+    swayFreq: 2.6,
+  },
+
+  TEAR: {
+    bottomLineOffsetY: 8,
+    mobileBlurRatio: 0.5,
+    dotBlur: { smallMobile: 5, smallDesktop: 7, defaultMobile: 7, defaultDesktop: 10 },
+    glowBlur: { small: 3, default: 5 },
+    radius: { big: 4.2, middle: 3.2, small: 1.3 },
+    swellEnd: { big: 0.26, middle: 0.24, small: 0.18 },
+    fallEnd: { big: 0.78, middle: 0.72, small: 0.62 },
+    swellArcRatio: 0.85,
+    swellDotBase: 1.2,
+    swellDotScale: 0.55,
+    smallSwellBase: 1.1,
+    smallSwellGrow: 1.4,
+    dropSpawnThreshold: 0.25,
+    dropSwellStretch: 0.4,
+    dropOffsetYFactor: 1.35,
+    fallStartOffsetY: 4,
+    bigGravityPower: 1.65,
+    fallFadeStart: 0.78,
+    fallFadeWindow: 0.22,
+    trailMinT: 0.1,
+    trailMaxLen: 18,
+    trailDistRatio: 0.55,
+    trailEndPadY: 2,
+    trailAlpha: { big: 0.42, middle: 0.25, small: 0.18 },
+    trailWidth: { big: 1.5, default: 0.9 },
+    smallFallSize: 1.8,
+    fallBaseStretch: 1.4,
+    fallStretchGrow: { big: 0.65, default: 0.9 },
+    fallRadiusShrink: 0.15,
+    puddleOverlap: 0.05,
+    puddleOffsetY: 4,
+    puddleMaxRx: { big: 14, middle: 11, small: 7.5 },
+    puddleMaxRy: { big: 2.6, middle: 2.0, small: 1.4 },
+    puddleOuterAlpha: 0.78,
+    puddleLineWidth: 1.05,
+    puddleBaseRx: 2,
+    puddleBaseRy: 0.7,
+    puddleInnerDelay: 0.22,
+    puddleInnerAlpha: 0.48,
+    puddleInnerScale: 0.58,
+    puddleInnerBaseRx: 1,
+    puddleInnerBaseRy: 0.4,
+  },
+
+  SPARK: {
+    dotScale: 0.75,
+    dotAlpha: 0.85,
+    lineWidth: 0.85,
+    armX: 1.4,
+    armY: 1.6,
+  },
+
+  HOLLOW_TEAR: {
+    heightRatio: 1.85,
+    neckControlX: 0.35,
+    neckControlY: 0.8,
+    bulbControlY: 0.9,
+    fillAlpha: 0.14,
+    strokeAlpha: 0.95,
+    strokeWidth: 1.1,
+    glintWidth: 1.2,
+    glintCenterY: 0.92,
+    glintRadius: 0.54,
+    glintStartAngle: -0.25,
+    glintEndAngle: 1.05,
+  },
+
+  PETALS: {
+    startRatio: 0.50,
+    count: { small: 3, middle: 5, big: 7 },
+    vxRange: 26,
+    vyUpMin: 10,
+    vyRange: 22,
+    gravity: 26,
+    rotSpeedRange: 4.5,
+    swayAmp: 5,
+    swayFreq: 4,
+    scaleMin: 0.65,
+    scaleRange: 0.45,
+    scaleShrink: 0.25,
+    fadeInSpeed: 5,
+    maxDelay: 0.08,
+  },
+} as const;
+
+const SPRITE_SIZE = CFG.SVG_VIEWBOX_SIZE + CFG.SPRITE_GLOW_PAD;
+
+export const SYMBOL_CFG: Record<BRFocalSymbol, Record<BRFocalSize, BRFocalPreset>> = {
   bloom: {
-    small: { offsetX: 1.5, offsetY: -21, duration: 1750, swayAmp: 0.11, allowFlipX: true },
-    middle: { offsetX: 3.0, offsetY: -23, duration: 2050, swayAmp: 0.09, allowFlipX: true },
-    big: { offsetX: 4.0, offsetY: -25, duration: 2450, swayAmp: 0.07, allowFlipX: true },
+    small: { offsetX: 1.5, offsetY: -21, duration: 1350, swayAmp: 0.11, allowFlipX: true },
+    middle: { offsetX: 3.0, offsetY: -23, duration: 1600, swayAmp: 0.09, allowFlipX: true },
+    big: { offsetX: 4.0, offsetY: -25, duration: 1850, swayAmp: 0.07, allowFlipX: true },
   },
   rose: {
-    small: { offsetX: 1.5, offsetY: -21, duration: 1850, swayAmp: 0.08, allowFlipX: true },
-    middle: { offsetX: 2.5, offsetY: -23, duration: 2150, swayAmp: 0.06, allowFlipX: true },
-    big: { offsetX: 4.0, offsetY: -25, duration: 2550, swayAmp: 0.04, allowFlipX: true },
+    small: { offsetX: 1.5, offsetY: -21, duration: 1400, swayAmp: 0.08, allowFlipX: true },
+    middle: { offsetX: 2.5, offsetY: -23, duration: 1650, swayAmp: 0.06, allowFlipX: true },
+    big: { offsetX: 4.0, offsetY: -25, duration: 1900, swayAmp: 0.04, allowFlipX: true },
   },
   star: {
-    small: { offsetX: -0.5, offsetY: -14, duration: 1200, swayAmp: 0.05, allowFlipX: true, allowFlipY: true },
+    small: { offsetX: -0.5, offsetY: -16, duration: 1200, swayAmp: 0.05, allowFlipX: true, allowFlipY: true },
     middle: { offsetX: 2.2, offsetY: -16, duration: 1550, swayAmp: 0.04, allowFlipX: true, allowFlipY: true },
     big: { offsetX: 2.5, offsetY: -17, duration: 1950, swayAmp: 0.03, allowFlipX: true },
   },
   tear: {
-    small: { offsetX: 1.5, offsetY: -14, duration: 1250, swayAmp: 0 },
-    middle: { offsetX: 1.5, offsetY: -14, duration: 1750, swayAmp: 0 },
-    big: { offsetX: 1.5, offsetY: -14, duration: 2650, swayAmp: 0 },
+    small: { offsetX: 1.2, offsetY: -14, duration: 1200, swayAmp: 0 },
+    middle: { offsetX: 2.2, offsetY: -14, duration: 1650, swayAmp: 0 },
+    big: { offsetX: 3.2, offsetY: -14, duration: 2150, swayAmp: 0 },
+  },
+  petal: {
+    small: { offsetX: 0, offsetY: 0, duration: 900, swayAmp: 0.15, allowFlipX: true },
+    middle: { offsetX: 0, offsetY: 0, duration: 1100, swayAmp: 0.18, allowFlipX: true },
+    big: { offsetX: 0, offsetY: 0, duration: 1250, swayAmp: 0.14, allowFlipX: true },
   },
 };
 
@@ -140,10 +289,23 @@ export class BRAccentsFocal {
         <circle cx="0" cy="0" r="2.2" fill="{{COLOR}}"/>
       </svg>`,
     },
+    petal: {
+      small: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 4 C-3.2 0 -2.6 -5.5 0 -8 C2.6 -5.5 3.2 0 0 4 Z" fill="{{COLOR}}" fill-opacity="0.26" stroke="{{COLOR}}" stroke-width="0.95"/>
+      </svg>`,
+      middle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 4 C-3.2 0 -2.6 -5.5 0 -8 C2.6 -5.5 3.2 0 0 4 Z" fill="{{COLOR}}" fill-opacity="0.26" stroke="{{COLOR}}" stroke-width="0.95"/>
+      </svg>`,
+      big: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="none" stroke="{{COLOR}}" stroke-width="1" stroke-linecap="round">
+        <path d="M0 4 C-3.8 0.5 -4.2 -4.5 -1.8 -7 L0 -8.5 L1.8 -7 C4.2 -4.5 3.8 0.5 0 4 Z" fill="{{COLOR}}" fill-opacity="0.2"/>
+      </svg>`,
+    },
   };
 
-  public static preload (color: string = '#ffe8a3'): void {
-    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star'];
+  private static isFlower = (symbol: BRFocalSymbol): boolean => symbol === 'bloom' || symbol === 'rose';
+
+  public static preload (color: string = brDict['ACCENT']): void {
+    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal'];
     const sizes: BRFocalSize[] = ['small', 'middle', 'big'];
 
     for (const sym of symbols) {
@@ -161,14 +323,11 @@ export class BRAccentsFocal {
       charWidth: number,
       alignRightEdge: boolean
   ): BRFocalInstance {
+    const _CFG = CFG.SPAWN;
     const idx = this.instanceCounter++;
-    const preset = FOCAL_CONFIG[symbol][size];
+    const preset = SYMBOL_CFG[symbol][size];
+    const tempoJitter = _CFG.tempoBase + ((idx * _CFG.tempoStepPrime) % _CFG.tempoBuckets) * _CFG.tempoStep;
 
-    const tempoJitter = 0.88 + ((idx * 37) % 10) * 0.032;
-    const tiltPattern = [-0.22, 0.18, -0.12, 0.26, -0.05];
-    const baseTilt = tiltPattern[idx % tiltPattern.length];
-    const flipX = preset.allowFlipX && (idx % 2 === 1) ? -1 : 1;
-    const flipY = preset.allowFlipY && ((idx >> 1) % 2 === 1) ? -1 : 1;
     return {
       symbol,
       size,
@@ -178,18 +337,43 @@ export class BRAccentsFocal {
       alignRightEdge,
       progress: 0,
       duration: Math.round(preset.duration * tempoJitter),
-      swayPhase: idx * 1.35,
-      baseTilt,
+      swayPhase: idx * _CFG.swayPhaseStep,
+      baseTilt: _CFG.tiltPattern[idx % _CFG.tiltPattern.length],
       spinDir: idx % 2 === 0 ? 1 : -1,
-      flipX,
-      flipY,
+      flipX: preset.allowFlipX && (idx % 2 === 1) ? -1 : 1,
+      flipY: preset.allowFlipY && ((idx >> 1) % 2 === 1) ? -1 : 1,
+      petals: BRAccentsFocal.isFlower(symbol) ? this.createPetals(size) : undefined,
     };
   }
 
+  private static createPetals (size: BRFocalSize): BRFocalPetal[] {
+    const _CFG = CFG.PETALS;
+    const count = _CFG.count[size];
+    const petals: BRFocalPetal[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const spread = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
+      const jitter = (Math.random() - 0.5) * 0.35;
+
+      petals.push({
+        vx: (spread + jitter) * _CFG.vxRange,
+        vy: -_CFG.vyUpMin - Math.random() * _CFG.vyRange,
+        rotStart: (Math.random() - 0.5) * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 2 * _CFG.rotSpeedRange,
+        swayPhase: Math.random() * Math.PI * 2,
+        scale: _CFG.scaleMin + Math.random() * _CFG.scaleRange,
+        delay: Math.random() * _CFG.maxDelay,
+      });
+    }
+
+    return petals;
+  }
+
   private static getAnchorPos (inst: BRFocalInstance): { cx: number; cy: number } {
-    const preset = FOCAL_CONFIG[inst.symbol][inst.size];
+    const preset = SYMBOL_CFG[inst.symbol][inst.size];
     const cx = inst.x + (inst.alignRightEdge ? inst.charWidth + preset.offsetX : inst.charWidth * 0.5);
     const cy = inst.y + preset.offsetY;
+
     return { cx, cy };
   }
 
@@ -198,110 +382,188 @@ export class BRAccentsFocal {
       size: BRFocalSize,
       color: string
   ): BRFocalSprite {
+    const _CFG = CFG.SPRITE;
     const dpr = brDict['DPR'] || 1;
-    const key = `${ symbol }_${ size }_${ color }_${ dpr }`;
+    const isMobile = BRAccentsBase.isMobileViewport();
+    const key = `${ symbol }_${ size }_${ color }_${ dpr }_${ isMobile ? 'm' : 'd' }`;
     const cached = this.spriteCache.get(key);
+
     if (cached) {
       return cached;
     }
-    const logicalSize = 54;
-    const pxSize = Math.ceil(logicalSize * dpr);
+
+    const pxSize = Math.ceil(SPRITE_SIZE * dpr);
     const canvas = document.createElement('canvas');
+
     canvas.width = pxSize;
     canvas.height = pxSize;
-    const sprite: BRFocalSprite = { canvas, size: logicalSize };
-    this.spriteCache.set(key, sprite);
+
+    const sprite: BRFocalSprite = { canvas, size: SPRITE_SIZE };
     const rawSvg = this.SVG_SHAPES[symbol][size].replace(/{{COLOR}}/g, color);
     const img = new Image();
+
+    this.spriteCache.set(key, sprite);
     img.onload = () => {
       const sCtx = canvas.getContext('2d')!;
       sCtx.scale(dpr, dpr);
-      if (symbol !== 'rose') {
+
+      if (symbol !== 'rose' && !(symbol === 'petal' && size === 'big')) {
+        const blurRatio = isMobile ? _CFG.mobileBlurRatio : 1;
+        const baseBlur = symbol === 'star' && size === 'small' ? _CFG.smallStarBlur : _CFG.defaultBlur;
+
         sCtx.shadowColor = color;
-        sCtx.shadowBlur = symbol === 'star' && size === 'small' ? 6 : 8;
+        sCtx.shadowBlur = baseBlur * blurRatio;
       }
-      sCtx.drawImage(img, 0, 0, logicalSize, logicalSize);
+
+      sCtx.drawImage(img, 0, 0, SPRITE_SIZE, SPRITE_SIZE);
     };
     img.src = `data:image/svg+xml;utf8,${ encodeURIComponent(rawSvg) }`;
+
     return sprite;
   }
 
+  private static drawPetal (
+      ctx: BRContext,
+      color: string,
+      inst: BRFocalInstance,
+      cx: number,
+      cy: number,
+      sizeMult: number
+  ): void {
+    const _CFG = CFG.PETALS;
+    const petals = inst.petals;
+    if (!petals || inst.progress <= _CFG.startRatio) {
+
+      return;
+    }
+    const petalSize: BRFocalSize = inst.symbol === 'rose' ? 'big' : 'middle';
+    const sprite = this.getFocalSprite('petal', petalSize, color);
+    const preset = SYMBOL_CFG.petal[inst.size];
+    const baseT = (inst.progress - _CFG.startRatio) / (1 - _CFG.startRatio);
+    for (let i = 0; i < petals.length; i++) {
+      const pt = petals[i];
+      const lt = BRAccentsBase.clamp01((baseT - pt.delay) / (1 - pt.delay));
+      if (lt <= 0 || lt >= 1) {
+        continue;
+      }
+      const ease = BRAccentsBase.easeOutQuad(lt);
+      const swayX = Math.sin(lt * Math.PI * _CFG.swayFreq + pt.swayPhase) * _CFG.swayAmp * lt;
+      const px = cx + preset.offsetX + pt.vx * ease + swayX;
+      const py = cy + preset.offsetY + pt.vy * ease + _CFG.gravity * lt * lt;
+      const alpha = Math.min(1, lt * _CFG.fadeInSpeed) * (1 - lt);
+      const scale = pt.scale * sizeMult * (1 - lt * _CFG.scaleShrink);
+      if (alpha <= CFG.MIN_ALPHA) {
+        continue;
+      }
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(pt.rotStart + pt.rotSpeed * lt);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
+      ctx.restore();
+    }
+  }
+
   private static drawTear (ctx: BRContext, color: string, inst: BRFocalInstance): void {
+    const _CFG = CFG.TEAR;
     const p = inst.progress;
     const { cx: anchorX, cy: topY } = this.getAnchorPos(inst);
-    const bottomLineY = inst.y + 8;
+    const bottomLineY = inst.y + _CFG.bottomLineOffsetY;
     const dropDist = bottomLineY - topY;
-    const glowDot = BRAccentsBase.getGlowDot(color, inst.size === 'small' ? 7 : 10);
-    const baseRadius = inst.size === 'big' ? 4.2 : inst.size === 'middle' ? 3.2 : 1.3;
-    const swellEnd = inst.size === 'big' ? 0.36 : inst.size === 'middle' ? 0.26 : 0.2;
-    const fallEnd = inst.size === 'big' ? 0.82 : inst.size === 'middle' ? 0.72 : 0.62;
+    const isMobile = BRAccentsBase.isMobileViewport();
+    const dotBlur = inst.size === 'small'
+        ? (isMobile ? _CFG.dotBlur.smallMobile : _CFG.dotBlur.smallDesktop)
+        : (isMobile ? _CFG.dotBlur.defaultMobile : _CFG.dotBlur.defaultDesktop);
+    const glowDot = BRAccentsBase.getGlowDot(color, dotBlur);
+    const baseRadius = _CFG.radius[inst.size];
+    const swellEnd = _CFG.swellEnd[inst.size];
+    const fallEnd = _CFG.fallEnd[inst.size];
+
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.shadowColor = color;
-    ctx.shadowBlur = inst.size === 'small' ? 5 : 8;
+    ctx.shadowBlur = (inst.size === 'small' ? _CFG.glowBlur.small : _CFG.glowBlur.default) * (isMobile ? _CFG.mobileBlurRatio : 1);
+
     if (p < swellEnd) {
       const t = p / swellEnd;
       const swell = BRAccentsBase.easeOutCubic(t);
-      const sparkAlpha = Math.sin(t * Math.PI * 0.85);
+      const sparkAlpha = Math.sin(t * Math.PI * _CFG.swellArcRatio);
+
       if (inst.size === 'small') {
-        this.renderTinySpark(ctx, glowDot, anchorX, topY + 2, 1.1 + swell * 1.4, sparkAlpha);
+        this.renderTinySpark(ctx, glowDot, anchorX, topY + _CFG.puddleBaseRx, _CFG.smallSwellBase + swell * _CFG.smallSwellGrow, sparkAlpha);
       } else {
-        BRAccentsBase.drawGlowDot(ctx, glowDot, anchorX, topY + 2, 1.2 + swell * (baseRadius * 0.55), sparkAlpha);
+        BRAccentsBase.drawGlowDot(ctx, glowDot, anchorX, topY + _CFG.puddleBaseRx, _CFG.swellDotBase + swell * (baseRadius * _CFG.swellDotScale), sparkAlpha);
       }
-      if (inst.size !== 'small' && t > 0.25) {
-        const dropT = (t - 0.25) / 0.75;
+
+      if (inst.size !== 'small' && t > _CFG.dropSpawnThreshold) {
+        const dropT = (t - _CFG.dropSpawnThreshold) / (1 - _CFG.dropSpawnThreshold);
         const r = baseRadius * BRAccentsBase.easeOutQuad(dropT);
-        const stretch = 1 + dropT * 0.4;
-        this.renderHollowTear(ctx, anchorX, topY + r * stretch * 1.35, r, stretch, dropT);
+        const stretch = 1 + dropT * _CFG.dropSwellStretch;
+        this.renderHollowTear(ctx, anchorX, topY + r * stretch * _CFG.dropOffsetYFactor, r, stretch, dropT);
       }
     }
     if (p >= swellEnd && p <= fallEnd) {
       const fallT = (p - swellEnd) / (fallEnd - swellEnd);
-      const gravity = inst.size === 'big' ? Math.pow(fallT, 1.65) : fallT * fallT;
-      const curY = topY + 4 + gravity * dropDist;
-      const alpha = 1 - Math.max(0, (fallT - 0.78) / 0.22);
-      if (fallT > 0.1) {
-        const trailLen = Math.min(18, gravity * dropDist * 0.55);
+      const gravity = inst.size === 'big' ? Math.pow(fallT, _CFG.bigGravityPower) : fallT * fallT;
+      const curY = topY + _CFG.fallStartOffsetY + gravity * dropDist;
+      const alpha = 1 - Math.max(0, (fallT - _CFG.fallFadeStart) / _CFG.fallFadeWindow);
+
+      if (fallT > _CFG.trailMinT) {
+        const trailLen = Math.min(_CFG.trailMaxLen, gravity * dropDist * _CFG.trailDistRatio);
         const grad = ctx.createLinearGradient(anchorX, curY - trailLen, anchorX, curY);
         grad.addColorStop(0, 'transparent');
         grad.addColorStop(1, color);
         ctx.save();
-        ctx.globalAlpha = alpha * (inst.size === 'big' ? 0.42 : inst.size === 'middle' ? 0.25 : 0.18);
+        ctx.globalAlpha = alpha * _CFG.trailAlpha[inst.size];
         ctx.strokeStyle = grad;
-        ctx.lineWidth = inst.size === 'big' ? 1.5 : 0.9;
+        ctx.lineWidth = inst.size === 'big' ? _CFG.trailWidth.big : _CFG.trailWidth.default;
         ctx.beginPath();
         ctx.moveTo(anchorX, curY - trailLen);
-        ctx.lineTo(anchorX, curY - 2);
+        ctx.lineTo(anchorX, curY - _CFG.trailEndPadY);
         ctx.stroke();
         ctx.restore();
       }
+
       if (inst.size === 'small') {
-        this.renderTinySpark(ctx, glowDot, anchorX, curY, 1.8, alpha);
+        this.renderTinySpark(ctx, glowDot, anchorX, curY, _CFG.smallFallSize, alpha);
       } else {
-        const stretch = 1.4 + fallT * (inst.size === 'big' ? 0.65 : 0.9);
-        this.renderHollowTear(ctx, anchorX, curY, baseRadius * (1 - fallT * 0.15), stretch, alpha);
+        const stretchGrow = inst.size === 'big' ? _CFG.fallStretchGrow.big : _CFG.fallStretchGrow.default;
+        const stretch = _CFG.fallBaseStretch + fallT * stretchGrow;
+        this.renderHollowTear(ctx, anchorX, curY, baseRadius * (1 - fallT * _CFG.fallRadiusShrink), stretch, alpha);
       }
     }
-    const puddleStart = fallEnd - 0.05;
+
+    const puddleStart = fallEnd - _CFG.puddleOverlap;
+
     if (p >= puddleStart) {
       const puddleT = BRAccentsBase.clamp01((p - puddleStart) / (1 - puddleStart));
       const ease = BRAccentsBase.easeOutQuad(puddleT);
-      const maxRx = inst.size === 'big' ? 14 : inst.size === 'middle' ? 11 : 7.5;
-      const maxRy = inst.size === 'big' ? 2.6 : inst.size === 'middle' ? 2.0 : 1.4;
-      ctx.globalAlpha = 0.78 * (1 - ease);
-      ctx.lineWidth = 1.05;
+      const maxRx = _CFG.puddleMaxRx[inst.size];
+      const maxRy = _CFG.puddleMaxRy[inst.size];
+      ctx.globalAlpha = _CFG.puddleOuterAlpha * (1 - ease);
+      ctx.lineWidth = _CFG.puddleLineWidth;
       ctx.beginPath();
-      ctx.ellipse(anchorX, bottomLineY + 4, 2 + ease * maxRx, 0.7 + ease * maxRy, 0, 0, Math.PI * 2);
+      ctx.ellipse(anchorX, bottomLineY + _CFG.puddleOffsetY, _CFG.puddleBaseRx + ease * maxRx, _CFG.puddleBaseRy + ease * maxRy, 0, 0, Math.PI * 2);
       ctx.stroke();
-      if (puddleT > 0.22) {
-        const innerEase = BRAccentsBase.easeOutQuad((puddleT - 0.22) / 0.78);
-        ctx.globalAlpha = 0.48 * (1 - innerEase);
+      if (puddleT > _CFG.puddleInnerDelay) {
+        const innerEase = BRAccentsBase.easeOutQuad((puddleT - _CFG.puddleInnerDelay) / (1 - _CFG.puddleInnerDelay));
+        ctx.globalAlpha = _CFG.puddleInnerAlpha * (1 - innerEase);
         ctx.beginPath();
-        ctx.ellipse(anchorX, bottomLineY + 4, 1 + innerEase * (maxRx * 0.58), 0.4 + innerEase * (maxRy * 0.58), 0, 0, Math.PI * 2);
+        ctx.ellipse(
+            anchorX,
+            bottomLineY + _CFG.puddleOffsetY,
+            _CFG.puddleInnerBaseRx + innerEase * (maxRx * _CFG.puddleInnerScale),
+            _CFG.puddleInnerBaseRy + innerEase * (maxRy * _CFG.puddleInnerScale),
+            0,
+            0,
+            Math.PI * 2
+        );
         ctx.stroke();
       }
     }
+
     ctx.restore();
   }
 
@@ -313,18 +575,20 @@ export class BRAccentsFocal {
       size: number,
       alpha: number
   ): void {
-    if (alpha <= 0.01) {
+    const _CFG = CFG.SPARK;
+    if (alpha <= CFG.MIN_ALPHA) {
       return;
     }
-    BRAccentsBase.drawGlowDot(ctx, glowDot, cx, cy, size * 0.75, alpha * 0.85);
+
+    BRAccentsBase.drawGlowDot(ctx, glowDot, cx, cy, size * _CFG.dotScale, alpha * _CFG.dotAlpha);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.lineWidth = 0.85;
+    ctx.lineWidth = _CFG.lineWidth;
     ctx.beginPath();
-    ctx.moveTo(cx - size * 1.4, cy);
-    ctx.lineTo(cx + size * 1.4, cy);
-    ctx.moveTo(cx, cy - size * 1.6);
-    ctx.lineTo(cx, cy + size * 1.6);
+    ctx.moveTo(cx - size * _CFG.armX, cy);
+    ctx.lineTo(cx + size * _CFG.armX, cy);
+    ctx.moveTo(cx, cy - size * _CFG.armY);
+    ctx.lineTo(cx, cy + size * _CFG.armY);
     ctx.stroke();
     ctx.restore();
   }
@@ -337,26 +601,44 @@ export class BRAccentsFocal {
       stretch: number,
       alpha: number
   ): void {
-    if (radius <= 0.2 || alpha <= 0.01) {
+    const _CFG = CFG.HOLLOW_TEAR;
+
+    if (radius <= CFG.MIN_RADIUS || alpha <= CFG.MIN_ALPHA) {
       return;
     }
-    const topY = bottomY - radius * (1.85 * stretch);
+
+    const topY = bottomY - radius * (_CFG.heightRatio * stretch);
+
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(cx, topY);
-    ctx.bezierCurveTo(cx + radius * 0.35, topY + radius * 0.8 * stretch, cx + radius, bottomY - radius * 0.9, cx, bottomY);
-    ctx.bezierCurveTo(cx - radius, bottomY - radius * 0.9, cx - radius * 0.35, topY + radius * 0.8 * stretch, cx, topY);
+    ctx.bezierCurveTo(
+        cx + radius * _CFG.neckControlX,
+        topY + radius * _CFG.neckControlY * stretch,
+        cx + radius,
+        bottomY - radius * _CFG.bulbControlY,
+        cx,
+        bottomY
+    );
+    ctx.bezierCurveTo(
+        cx - radius,
+        bottomY - radius * _CFG.bulbControlY,
+        cx - radius * _CFG.neckControlX,
+        topY + radius * _CFG.neckControlY * stretch,
+        cx,
+        topY
+    );
     ctx.closePath();
-    ctx.globalAlpha = alpha * 0.14;
+    ctx.globalAlpha = alpha * _CFG.fillAlpha;
     ctx.fill();
-    ctx.globalAlpha = alpha * 0.95;
-    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = alpha * _CFG.strokeAlpha;
+    ctx.lineWidth = _CFG.strokeWidth;
     ctx.stroke();
     ctx.globalAlpha = alpha;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = _CFG.glintWidth;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx, bottomY - radius * 0.92, radius * 0.54, -0.25, 1.05);
+    ctx.arc(cx, bottomY - radius * _CFG.glintCenterY, radius * _CFG.glintRadius, _CFG.glintStartAngle, _CFG.glintEndAngle);
     ctx.stroke();
     ctx.restore();
   }
@@ -365,42 +647,56 @@ export class BRAccentsFocal {
   // ПУБЛИЧНЫЙ API
   // ============================================================================
 
-  public static draw (ctx: BRContext, config: BREngineConfig, inst: BRFocalInstance): void {
-    const color = config.accentColor || '#ffe8a3';
+  public static draw (ctx: BRContext, cfg: BREngineConfig, inst: BRFocalInstance): void {
     if (inst.symbol === 'tear') {
-      this.drawTear(ctx, color, inst);
+      this.drawTear(ctx, cfg.accentColor, inst);
       return;
     }
+
     const p = inst.progress;
-    const preset = FOCAL_CONFIG[inst.symbol][inst.size];
+    const preset = SYMBOL_CFG[inst.symbol][inst.size];
     const { cx, cy } = this.getAnchorPos(inst);
+    const isFlower = BRAccentsFocal.isFlower(inst.symbol);
+    const isMobileFlower = BRAccentsBase.isMobileViewport() && isFlower;
+    const sizeMult = isMobileFlower ? CFG.SPRITE.mobileFlowerScale : 1;
+    const drawCy = isMobileFlower ? cy + CFG.SPRITE.mobileFlowerOffsetY : cy;
     let alpha: number;
     let scale: number;
     let angle: number;
+
     if (inst.symbol === 'star') {
+      const _CFG = CFG.STAR_ANIM;
       const pulse = Math.sin(p * Math.PI);
-      const twinkle = 0.88 + 0.12 * Math.sin(p * Math.PI * 5 + inst.swayPhase);
+      const twinkle = _CFG.twinkleBase + _CFG.twinkleAmp * Math.sin(p * Math.PI * _CFG.twinkleFreq + inst.swayPhase);
+
       alpha = pulse;
-      scale = (0.35 + 0.65 * BRAccentsBase.easeOutCubic(Math.min(1, p * 2.5))) * twinkle;
-      angle = inst.baseTilt + p * 0.32 * inst.spinDir;
+      scale = (_CFG.scaleMin + _CFG.scaleGrow * BRAccentsBase.easeOutCubic(Math.min(1, p * _CFG.growSpeed))) * twinkle;
+      angle = inst.baseTilt + p * _CFG.spinSpeed * inst.spinDir;
     } else {
-      const openEase = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / 0.45));
-      const fadeOut = 1 - BRAccentsBase.easeOutQuad(BRAccentsBase.clamp01((p - 0.72) / 0.28));
-      alpha = Math.min(1, p * 4) * fadeOut;
-      scale = openEase * (1 - 0.22 * (1 - fadeOut));
-      const tiltBase = inst.symbol === 'rose' && inst.size === 'big' ? inst.baseTilt * 0.45 : inst.baseTilt;
-      angle = tiltBase + Math.sin(p * Math.PI * 2.4 + inst.swayPhase) * preset.swayAmp * openEase;
+      const _CFG = CFG.FLOWER_ANIM;
+      const openEase = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.openEnd));
+      const fadeOut = 1 - BRAccentsBase.easeOutQuad(BRAccentsBase.clamp01((p - _CFG.fadeStart) / _CFG.fadeDur));
+      const tiltBase = inst.symbol === 'rose' && inst.size === 'big' ? inst.baseTilt * _CFG.bigRoseTiltScale : inst.baseTilt;
+
+      alpha = Math.min(1, p * _CFG.fadeInSpeed) * fadeOut;
+      scale = openEase * (1 - _CFG.witherShrink * (1 - fadeOut));
+      angle = tiltBase + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * preset.swayAmp * openEase;
     }
-    if (alpha <= 0.01 || scale <= 0.02) {
-      return;
+
+    if (alpha > CFG.MIN_ALPHA && scale > CFG.MIN_SCALE) {
+      const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
+
+      ctx.save();
+      ctx.translate(cx, drawCy);
+      ctx.rotate(angle);
+      ctx.scale(scale * sizeMult * inst.flipX, scale * sizeMult * inst.flipY);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
+      ctx.restore();
     }
-    const sprite = this.getFocalSprite(inst.symbol, inst.size, color);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    ctx.scale(scale * inst.flipX, scale * inst.flipY);
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
-    ctx.restore();
+
+    if (isFlower) {
+      this.drawPetal(ctx, cfg.accentColor, inst, cx, drawCy, sizeMult);
+    }
   }
 }

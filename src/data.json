@@ -6,11 +6,6 @@
     },
     "config": {
       "engine": {
-        "bgColor": "#0b0b0b",
-        "textColor": 140,
-        "activeTextColor": "#ffffff",
-        "shadowColor": "#ffffff",
-        "finishedShadowColor": "#f0f0f0",
         "font": "28px 'Source Code Pro', 'Courier New', monospace",
         "lineHeight": 60,
         "initialY": 70,

@@ -1,12 +1,11 @@
-import { BRContext, BRCtxMetrics, BREngineConfig } from '../types.ts';
+import { BRContext, BRCtxMetrics, BREngineConfig, BRRGB } from '../types.ts';
 import { BRAccentsBase, BRMaskParticle, BRRenderSegment } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
 import { BRUtils } from '../br_utils';
 
 export type BRTextMaskMode = 'sand' | 'fireflies' | 'glitter' | 'breeze' | 'frost' | 'constellation';
 
-const CONFIG = {
-  MASK_FILL_COLOR: '#ffffff',
+const CFG = {
   ALPHA_THRESHOLD: 110,
   PAD_X: 16,
   PAD_Y_RATIO: 0.7,
@@ -179,15 +178,14 @@ const CONFIG = {
 export class BRAccentsMask {
   private static drawMaskParticles (
       ctx: BRContext,
-      config: BREngineConfig,
-      _dpr: number,
+      cfg: BREngineConfig,
       grains: BRMaskParticle[],
       startX: number,
       y: number,
       baseOpacity: number,
       calcState: (g: BRMaskParticle) => { localT: number; alpha: number; blur: number; size: number; ease: number } | null
   ): void {
-    const dot = BRAccentsBase.getGlowDot(config.activeTextColor, CONFIG.DOT_BLUR);
+    const dot = BRAccentsBase.getGlowDot(cfg.accentColor);
 
     ctx.save();
 
@@ -195,7 +193,7 @@ export class BRAccentsMask {
       const g = grains[i];
       const state = calcState(g);
 
-      if (!state || state.alpha <= CONFIG.MIN_ALPHA) {
+      if (!state || state.alpha <= CFG.MIN_ALPHA) {
         continue;
       }
 
@@ -223,7 +221,7 @@ export class BRAccentsMask {
   ): BRMaskParticle {
     switch (mode) {
       case 'frost': {
-        const cfg = CONFIG.SPAWN.frost;
+        const _CFG = CFG.SPAWN.frost;
         let minDist = Infinity;
 
         for (let s = 0; s < frostSeeds.length; s++) {
@@ -233,7 +231,7 @@ export class BRAccentsMask {
           }
         }
 
-        const maxSpread = Math.max(CONFIG.FROST_SEEDS.minSpread, textWidth / Math.max(1, frostSeeds.length));
+        const maxSpread = Math.max(CFG.FROST_SEEDS.minSpread, textWidth / Math.max(1, frostSeeds.length));
         const distRatio = BRAccentsBase.clamp01(minDist / maxSpread);
 
         return {
@@ -241,95 +239,95 @@ export class BRAccentsMask {
           targetY,
           startX: targetX,
           startY: targetY,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
           zigzagFreq: 0,
           zigzagAmp: 0,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: distRatio * cfg.delaySpread + Math.random() * cfg.delayJitter,
-          pulseSpeed: cfg.pulseMin + Math.random() * cfg.pulseRange,
+          delayRatio: distRatio * _CFG.delaySpread + Math.random() * _CFG.delayJitter,
+          pulseSpeed: _CFG.pulseMin + Math.random() * _CFG.pulseRange,
         };
       }
       case 'constellation': {
-        const cfg = CONFIG.SPAWN.constellation;
+        const _CFG = CFG.SPAWN.constellation;
 
         return {
           targetX,
           targetY,
-          startX: targetX + (Math.random() - 0.5) * cfg.jitterRange,
-          startY: targetY + (Math.random() - 0.5) * cfg.jitterRange,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
+          startX: targetX + (Math.random() - 0.5) * _CFG.jitterRange,
+          startY: targetY + (Math.random() - 0.5) * _CFG.jitterRange,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
           zigzagFreq: 0,
           zigzagAmp: 0,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: xNorm * cfg.delaySpread + Math.random() * cfg.delayJitter,
-          pulseSpeed: cfg.pulseMin + Math.random() * cfg.pulseRange,
+          delayRatio: xNorm * _CFG.delaySpread + Math.random() * _CFG.delayJitter,
+          pulseSpeed: _CFG.pulseMin + Math.random() * _CFG.pulseRange,
         };
       }
       case 'breeze': {
-        const cfg = CONFIG.SPAWN.breeze;
-        const windDist = cfg.windDistMin + Math.random() * cfg.windDistRange;
+        const _CFG = CFG.SPAWN.breeze;
+        const windDist = _CFG.windDistMin + Math.random() * _CFG.windDistRange;
 
         return {
           targetX,
           targetY,
           startX: targetX - windDist,
-          startY: targetY + (Math.random() - 0.5) * cfg.yScatter,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-          zigzagFreq: (cfg.zigzagFreqMin + Math.random() * cfg.zigzagFreqRange) * Math.PI,
-          zigzagAmp: (Math.random() - 0.5) * cfg.zigzagAmpRange,
+          startY: targetY + (Math.random() - 0.5) * _CFG.yScatter,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
+          zigzagFreq: (_CFG.zigzagFreqMin + Math.random() * _CFG.zigzagFreqRange) * Math.PI,
+          zigzagAmp: (Math.random() - 0.5) * _CFG.zigzagAmpRange,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: xNorm * cfg.delaySpread + Math.random() * cfg.delayJitter,
+          delayRatio: xNorm * _CFG.delaySpread + Math.random() * _CFG.delayJitter,
           pulseSpeed: 0,
         };
       }
       case 'glitter': {
-        const cfg = CONFIG.SPAWN.glitter;
+        const _CFG = CFG.SPAWN.glitter;
 
         return {
           targetX,
           targetY,
           startX: targetX,
           startY: targetY,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
           zigzagFreq: 0,
           zigzagAmp: 0,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: xNorm * cfg.delaySpread,
-          pulseSpeed: cfg.pulseMin + Math.random() * cfg.pulseRange,
+          delayRatio: xNorm * _CFG.delaySpread,
+          pulseSpeed: _CFG.pulseMin + Math.random() * _CFG.pulseRange,
         };
       }
       case 'fireflies': {
-        const cfg = CONFIG.SPAWN.fireflies;
+        const _CFG = CFG.SPAWN.fireflies;
         const angle = Math.random() * Math.PI * 2;
-        const radius = cfg.radiusMin + Math.random() * cfg.radiusRange;
+        const radius = _CFG.radiusMin + Math.random() * _CFG.radiusRange;
 
         return {
           targetX,
           targetY,
-          startX: targetX + Math.cos(angle) * radius + cfg.xBias,
+          startX: targetX + Math.cos(angle) * radius + _CFG.xBias,
           startY: targetY + Math.sin(angle) * radius,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-          zigzagFreq: (Math.random() * cfg.zigzagFreqRange + cfg.zigzagFreqMin) * Math.PI,
-          zigzagAmp: (Math.random() - 0.5) * cfg.zigzagAmpRange,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
+          zigzagFreq: (Math.random() * _CFG.zigzagFreqRange + _CFG.zigzagFreqMin) * Math.PI,
+          zigzagAmp: (Math.random() - 0.5) * _CFG.zigzagAmpRange,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: xNorm * cfg.delaySpread + Math.random() * cfg.delayJitter,
-          pulseSpeed: cfg.pulseMin + Math.random() * cfg.pulseRange,
+          delayRatio: xNorm * _CFG.delaySpread + Math.random() * _CFG.delayJitter,
+          pulseSpeed: _CFG.pulseMin + Math.random() * _CFG.pulseRange,
         };
       }
       case 'sand':
       default: {
-        const cfg = CONFIG.SPAWN.sand;
+        const _CFG = CFG.SPAWN.sand;
 
         return {
           targetX,
           targetY,
-          startX: targetX + (Math.random() - cfg.xBias) * cfg.xScatter,
-          startY: targetY + (Math.random() - 0.5) * cfg.yScatter,
-          size: Math.random() * cfg.sizeRange + cfg.sizeMin,
-          zigzagFreq: (Math.random() * cfg.zigzagFreqRange + cfg.zigzagFreqMin) * Math.PI,
-          zigzagAmp: (Math.random() - 0.5) * cfg.zigzagAmpRange,
+          startX: targetX + (Math.random() - _CFG.xBias) * _CFG.xScatter,
+          startY: targetY + (Math.random() - 0.5) * _CFG.yScatter,
+          size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
+          zigzagFreq: (Math.random() * _CFG.zigzagFreqRange + _CFG.zigzagFreqMin) * Math.PI,
+          zigzagAmp: (Math.random() - 0.5) * _CFG.zigzagAmpRange,
           phase: Math.random() * Math.PI * 2,
-          delayRatio: xNorm * cfg.delaySpread + Math.random() * cfg.delayJitter,
+          delayRatio: xNorm * _CFG.delaySpread + Math.random() * _CFG.delayJitter,
           pulseSpeed: 0,
         };
       }
@@ -342,10 +340,9 @@ export class BRAccentsMask {
 
   public static buildConstellationLinks (
       grains: BRMaskParticle[],
-      maxLinkDist: number = CONFIG.CONSTELLATION_LINK_DIST
   ): Array<[number, number]> {
     const links: Array<[number, number]> = [];
-    const maxDistSq = maxLinkDist * maxLinkDist;
+    const maxDistSq = CFG.CONSTELLATION_LINK_DIST * CFG.CONSTELLATION_LINK_DIST;
 
     for (let i = 0; i < grains.length; i++) {
       const a = grains[i];
@@ -355,7 +352,7 @@ export class BRAccentsMask {
         const b = grains[j];
         const dx = a.targetX - b.targetX;
 
-        if (Math.abs(dx) > maxLinkDist) {
+        if (Math.abs(dx) > CFG.CONSTELLATION_LINK_DIST) {
           continue;
         }
 
@@ -375,16 +372,15 @@ export class BRAccentsMask {
       metrix: BRCtxMetrics,
       text: string,
       mode: BRTextMaskMode = 'sand',
-      alphaThreshold: number = CONFIG.ALPHA_THRESHOLD
   ): BRMaskParticle[] {
     ctx.font = metrix.font;
     ctx.letterSpacing = metrix.letterSpacing;
 
     const textWidth = Math.ceil(ctx.measureText(text).width);
     const fontSize = BRUtils.extractFontSize(metrix.font);
-    const padY = Math.ceil(fontSize * CONFIG.PAD_Y_RATIO);
-    const maskW = Math.max(brDict['SPRITE_MIN_SIZE'], textWidth + CONFIG.PAD_X * 2);
-    const maskH = Math.max(brDict['SPRITE_MIN_SIZE'], Math.ceil(fontSize * CONFIG.HEIGHT_RATIO) + padY * 2);
+    const padY = Math.ceil(fontSize * CFG.PAD_Y_RATIO);
+    const maskW = Math.max(brDict['SPRITE_MIN_SIZE'], textWidth + CFG.PAD_X * 2);
+    const maskH = Math.max(brDict['SPRITE_MIN_SIZE'], Math.ceil(fontSize * CFG.HEIGHT_RATIO) + padY * 2);
     const baselineY = padY + fontSize;
     const offscreen = document.createElement('canvas');
     const octx = offscreen.getContext(brDict['CONTEXT']);
@@ -400,37 +396,34 @@ export class BRAccentsMask {
     octx.letterSpacing = metrix.letterSpacing;
     octx.textAlign = 'left';
     octx.textBaseline = 'alphabetic';
-    octx.fillStyle = CONFIG.MASK_FILL_COLOR;
-    octx.fillText(text, CONFIG.PAD_X, baselineY);
+    octx.fillStyle = brDict['WHITE'];
+    octx.fillText(text, CFG.PAD_X, baselineY);
 
     const imgData = octx.getImageData(0, 0, maskW, maskH).data;
+    const _CFG = CFG.SAMPLE_STEP;
+    const _CFG_SEEDS = CFG.FROST_SEEDS;
     const grains: BRMaskParticle[] = [];
-    const baseStep = mode === 'constellation'
-        ? CONFIG.SAMPLE_STEP.constellation
-        : mode === 'fireflies'
-            ? CONFIG.SAMPLE_STEP.fireflies
-            : CONFIG.SAMPLE_STEP.default;
+    const baseStep = mode === 'constellation' ? _CFG.constellation : mode === 'fireflies' ? _CFG.fireflies : _CFG.default;
     const step = BRAccentsBase.isMobileViewport() ? baseStep + 1 : baseStep;
-    const seedCfg = CONFIG.FROST_SEEDS;
-    const frostSeedsCount = Math.max(seedCfg.minSeeds, Math.ceil(text.length / seedCfg.charsPerSeed));
+    const frostSeedsCount = Math.max(_CFG_SEEDS.minSeeds, Math.ceil(text.length / _CFG_SEEDS.charsPerSeed));
     const frostSeeds: Array<{ x: number; y: number }> = [];
 
     if (mode === 'frost') {
       for (let s = 0; s < frostSeedsCount; s++) {
         frostSeeds.push({
-          x: ((s + seedCfg.xMargin + Math.random() * seedCfg.xJitter) / frostSeedsCount) * Math.max(1, textWidth),
-          y: -fontSize * (seedCfg.yBaseRatio + Math.random() * seedCfg.yJitterRatio),
+          x: ((s + _CFG_SEEDS.xMargin + Math.random() * _CFG_SEEDS.xJitter) / frostSeedsCount) * Math.max(1, textWidth),
+          y: -fontSize * (_CFG_SEEDS.yBaseRatio + Math.random() * _CFG_SEEDS.yJitterRatio),
         });
       }
     }
 
     for (let py = 0; py < maskH; py += step) {
       for (let px = 0; px < maskW; px += step) {
-        if (imgData[(py * maskW + px) * 4 + 3] <= alphaThreshold) {
+        if (imgData[(py * maskW + px) * 4 + 3] <= CFG.ALPHA_THRESHOLD) {
           continue;
         }
 
-        const targetX = px - CONFIG.PAD_X;
+        const targetX = px - CFG.PAD_X;
         const targetY = py - baselineY;
         const xNorm = BRAccentsBase.clamp01(targetX / Math.max(1, textWidth));
 
@@ -443,264 +436,309 @@ export class BRAccentsMask {
 
   public static drawFireflies (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      travelWindow: number = CONFIG.FIREFLIES.travelWindow
   ): number {
-    const cfg = CONFIG.FIREFLIES;
+    const _CFG = CFG.FIREFLIES;
+    return BRAccentsBase.drawMaskOrFallback(
+        ctx,
+        cfg,
+        segment,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        (grains) => {
+          BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, segment.progress, {
+            spreadRatio: _CFG.textSpread,
+            startOffset: _CFG.textStart,
+            revealDur: _CFG.textRevealDur,
+          });
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
-      BRAccentsBase.drawCharReveal(ctx, segment, startX, y, rgbVal, baseOpacity, segment.progress, {
-        spreadRatio: cfg.textSpread,
-        startOffset: cfg.textStart,
-        revealDur: cfg.textRevealDur,
-      });
+          this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
+            const localT = BRAccentsBase.clamp01((segment.progress - g.delayRatio) / _CFG.travelWindow);
 
-      this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
-        const localT = BRAccentsBase.clamp01((segment.progress - g.delayRatio) / travelWindow);
+            if (localT <= 0) {
+              return null;
+            }
 
-        if (localT <= 0) {
-          return null;
+            const overtime = Math.max(0, (segment.progress - (g.delayRatio + _CFG.travelWindow)) / _CFG.settleWindow);
+
+            if (overtime >= 1) {
+              return null;
+            }
+
+            const ease = 1 - Math.pow(1 - localT, _CFG.easePower);
+            const pulse = _CFG.pulseBase + _CFG.pulseAmp * Math.sin(segment.progress * g.pulseSpeed + g.phase);
+
+            return {
+              localT,
+              ease,
+              alpha: Math.min(1, localT * _CFG.fadeInSpeed) * (1 - overtime) * pulse,
+              blur: _CFG.blurBase + _CFG.blurPulseBoost * pulse,
+              size: g.size * (_CFG.sizeStart - ease * _CFG.sizeShrink),
+            };
+          });
         }
-
-        const overtime = Math.max(0, (segment.progress - (g.delayRatio + travelWindow)) / cfg.settleWindow);
-
-        if (overtime >= 1) {
-          return null;
-        }
-
-        const ease = 1 - Math.pow(1 - localT, cfg.easePower);
-        const pulse = cfg.pulseBase + cfg.pulseAmp * Math.sin(segment.progress * g.pulseSpeed + g.phase);
-
-        return {
-          localT,
-          ease,
-          alpha: Math.min(1, localT * cfg.fadeInSpeed) * (1 - overtime) * pulse,
-          blur: cfg.blurBase + cfg.blurPulseBoost * pulse,
-          size: g.size * (cfg.sizeStart - ease * cfg.sizeShrink),
-        };
-      });
-    });
+    );
   }
 
   public static drawSand (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      revealStart: number = CONFIG.SAND.revealStart
   ): number {
-    const cfg = CONFIG.SAND;
+    const _CFG = CFG.SAND;
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
-      BRAccentsBase.drawTextReveal(
-          ctx,
-          segment.text,
-          startX,
-          y,
-          rgbVal,
-          baseOpacity,
-          segment.progress,
-          revealStart,
-          false,
-      );
+    return BRAccentsBase.drawMaskOrFallback(
+        ctx,
+        cfg,
+        segment,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        (grains) => {
+          BRAccentsBase.drawTextReveal(
+              ctx,
+              cfg,
+              segment.text,
+              startX,
+              y,
+              rgb,
+              baseOpacity,
+              segment.progress,
+              _CFG.revealStart,
+              false,
+          );
 
-      const fadeOut = BRAccentsBase.fadeOutWindow(segment.progress, cfg.fadeOutStart);
+          const fadeOut = BRAccentsBase.fadeOutWindow(segment.progress, _CFG.fadeOutStart);
 
-      if (fadeOut > CONFIG.MIN_OPACITY) {
-        this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
-          const localT = BRAccentsBase.clamp01((segment.progress - g.delayRatio) / (cfg.travelBase - g.delayRatio * cfg.travelDelayWeight));
-          if (localT <= 0) {
-            return null;
+          if (fadeOut > CFG.MIN_OPACITY) {
+            this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
+              const localT = BRAccentsBase.clamp01(
+                  (segment.progress - g.delayRatio) / (_CFG.travelBase - g.delayRatio * _CFG.travelDelayWeight)
+              );
+              if (localT <= 0) {
+                return null;
+              }
+
+              const ease = BRAccentsBase.easeOutCubic(localT);
+
+              return {
+                localT,
+                ease,
+                alpha: Math.min(1, localT * _CFG.fadeInSpeed) * fadeOut * _CFG.maxAlpha,
+                blur: _CFG.blur,
+                size: g.size * (1 - ease * _CFG.sizeShrink),
+              };
+            });
           }
-
-          const ease = BRAccentsBase.easeOutCubic(localT);
-
-          return {
-            localT,
-            ease,
-            alpha: Math.min(1, localT * cfg.fadeInSpeed) * fadeOut * cfg.maxAlpha,
-            blur: cfg.blur,
-            size: g.size * (1 - ease * cfg.sizeShrink),
-          };
-        });
-      }
-    });
+        }
+    );
   }
 
   public static drawShimmer (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number
   ): number {
-    const cfg = CONFIG.SHIMMER;
+    const _CFG = CFG.SHIMMER;
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
-      const p = BRAccentsBase.clamp01(segment.progress);
-      const finalSettle = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01((p - cfg.settleStart) / cfg.settleDur));
-      const fadeOut = BRAccentsBase.fadeOutWindow(p, cfg.fadeOutStart);
+    return BRAccentsBase.drawMaskOrFallback(
+        ctx,
+        cfg,
+        segment,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        (grains) => {
+          const p = BRAccentsBase.clamp01(segment.progress);
+          const finalSettle = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(
+              (p - _CFG.settleStart) / _CFG.settleDur)
+          );
+          const fadeOut = BRAccentsBase.fadeOutWindow(p, _CFG.fadeOutStart);
 
-      BRAccentsBase.drawCharReveal(ctx, segment, startX, y, rgbVal, baseOpacity, p, {
-        spreadRatio: cfg.textSpread,
-        revealDur: cfg.textRevealDur,
-        alphaMod: (ease) => ease * (cfg.baseTextAlpha + cfg.settleTextBoost * finalSettle),
-      });
+          BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
+            spreadRatio: _CFG.textSpread,
+            revealDur: _CFG.textRevealDur,
+            alphaMod: (ease) =>
+                ease * (_CFG.baseTextAlpha + _CFG.settleTextBoost * finalSettle),
+          });
 
-      if (fadeOut > CONFIG.MIN_OPACITY) {
-        this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
+          if (fadeOut > CFG.MIN_OPACITY) {
+            this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
 
-          if (p < g.delayRatio) {
-            return null;
+              if (p < g.delayRatio) {
+                return null;
+              }
+
+              const rawWave = Math.sin(p * g.pulseSpeed + g.phase);
+
+              if (rawWave <= _CFG.sparkleThreshold) {
+                return null;
+              }
+
+              const sparkle = Math.pow(
+                  (rawWave - _CFG.sparkleThreshold) / (1 - _CFG.sparkleThreshold), _CFG.sparklePower
+              );
+
+              return {
+                localT: 1,
+                ease: 1,
+                alpha: sparkle * fadeOut,
+                blur: _CFG.blurBase + sparkle * _CFG.blurBoost,
+                size: g.size * (_CFG.sizeBase + sparkle * _CFG.sizeBoost),
+              };
+            });
           }
-
-          const rawWave = Math.sin(p * g.pulseSpeed + g.phase);
-
-          if (rawWave <= cfg.sparkleThreshold) {
-            return null;
-          }
-
-          const sparkle = Math.pow((rawWave - cfg.sparkleThreshold) / (1 - cfg.sparkleThreshold), cfg.sparklePower);
-
-          return {
-            localT: 1,
-            ease: 1,
-            alpha: sparkle * fadeOut,
-            blur: cfg.blurBase + sparkle * cfg.blurBoost,
-            size: g.size * (cfg.sizeBase + sparkle * cfg.sizeBoost),
-          };
-        });
-      }
-    });
+        }
+    );
   }
 
   public static drawBreeze (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number
   ): number {
-    const cfg = CONFIG.BREEZE;
+    const _CFG = CFG.BREEZE;
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
-      const p = BRAccentsBase.clamp01(segment.progress);
-      const fadeOut = BRAccentsBase.fadeOutWindow(p, cfg.fadeOutStart);
+    return BRAccentsBase.drawMaskOrFallback(
+        ctx,
+        cfg,
+        segment,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        (grains) => {
+          const p = BRAccentsBase.clamp01(segment.progress);
+          const fadeOut = BRAccentsBase.fadeOutWindow(p, _CFG.fadeOutStart);
 
-      BRAccentsBase.drawCharReveal(ctx, segment, startX, y, rgbVal, baseOpacity, p, {
-        spreadRatio: cfg.textSpread,
-        startOffset: cfg.textStart,
-        revealDur: cfg.textRevealDur,
-      });
+          BRAccentsBase.drawCharReveal(ctx, cfg, segment, startX, y, rgb, baseOpacity, p, {
+            spreadRatio: _CFG.textSpread,
+            startOffset: _CFG.textStart,
+            revealDur: _CFG.textRevealDur,
+          });
 
-      if (fadeOut > CONFIG.MIN_OPACITY) {
-        this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
-          const localT = BRAccentsBase.clamp01((p - g.delayRatio) / cfg.travelWindow);
+          if (fadeOut > CFG.MIN_OPACITY) {
+            this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
+              const localT = BRAccentsBase.clamp01((p - g.delayRatio) / _CFG.travelWindow);
 
-          if (localT <= 0) {
-            return null;
+              if (localT <= 0) {
+                return null;
+              }
+
+              const ease = 1 - Math.pow(1 - localT, _CFG.easePower);
+              const fadeIn = Math.min(1, localT * _CFG.fadeInSpeed);
+
+              return {
+                localT,
+                ease,
+                alpha: fadeIn * fadeOut * _CFG.maxAlpha,
+                blur: (1 - ease) * _CFG.blurMotionBoost + _CFG.blurBase,
+                size: g.size * (_CFG.sizeStart - ease * _CFG.sizeShrink),
+              };
+            });
           }
-
-          const ease = 1 - Math.pow(1 - localT, cfg.easePower);
-          const fadeIn = Math.min(1, localT * cfg.fadeInSpeed);
-
-          return {
-            localT,
-            ease,
-            alpha: fadeIn * fadeOut * cfg.maxAlpha,
-            blur: (1 - ease) * cfg.blurMotionBoost + cfg.blurBase,
-            size: g.size * (cfg.sizeStart - ease * cfg.sizeShrink),
-          };
-        });
-      }
-    });
+        }
+    );
   }
 
   public static drawFrost (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number
   ): number {
-    const cfg = CONFIG.FROST;
+    const _CFG = CFG.FROST;
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
-      const p = BRAccentsBase.clamp01(segment.progress);
-      const fadeOut = BRAccentsBase.fadeOutWindow(p, cfg.fadeOutStart);
+    return BRAccentsBase.drawMaskOrFallback(
+        ctx,
+        cfg,
+        segment,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        (grains) => {
+          const p = BRAccentsBase.clamp01(segment.progress);
+          const fadeOut = BRAccentsBase.fadeOutWindow(p, _CFG.fadeOutStart);
 
-      BRAccentsBase.drawTextReveal(ctx, segment.text, startX, y, rgbVal, baseOpacity, p, cfg.revealStart);
+          BRAccentsBase.drawTextReveal(ctx, cfg, segment.text, startX, y, rgb, baseOpacity, p, _CFG.revealStart);
 
-      if (fadeOut > CONFIG.MIN_OPACITY) {
-        this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
-          const growT = BRAccentsBase.clamp01((p - g.delayRatio) / cfg.growDur);
+          if (fadeOut > CFG.MIN_OPACITY) {
+            this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
+              const growT = BRAccentsBase.clamp01((p - g.delayRatio) / _CFG.growDur);
 
-          if (growT <= 0) {
-            return null;
+              if (growT <= 0) {
+                return null;
+              }
+
+              const flash = Math.sin(growT * Math.PI);
+              const crystalSpark = _CFG.sparkBase + _CFG.sparkAmp * Math.sin(p * g.pulseSpeed + g.phase);
+              const sizeMult = _CFG.sizeBase + _CFG.sizeGrowBoost * BRAccentsBase.easeOutCubic(growT) + flash * _CFG.sizeFlashBoost;
+
+              return {
+                localT: 1,
+                ease: 1,
+                alpha: Math.min(1, growT * _CFG.fadeInSpeed) * fadeOut * crystalSpark,
+                blur: _CFG.blurBase + flash * _CFG.blurFlashBoost,
+                size: g.size * sizeMult,
+              };
+            });
           }
-
-          const flash = Math.sin(growT * Math.PI);
-          const crystalSpark = cfg.sparkBase + cfg.sparkAmp * Math.sin(p * g.pulseSpeed + g.phase);
-
-          return {
-            localT: 1,
-            ease: 1,
-            alpha: Math.min(1, growT * cfg.fadeInSpeed) * fadeOut * crystalSpark,
-            blur: cfg.blurBase + flash * cfg.blurFlashBoost,
-            size: g.size * (cfg.sizeBase + cfg.sizeGrowBoost * BRAccentsBase.easeOutCubic(growT) + flash * cfg.sizeFlashBoost),
-          };
-        });
-      }
-    });
+        }
+    );
   }
 
   public static drawConstellation (
       ctx: BRContext,
-      config: BREngineConfig,
-      dpr: number,
+      cfg: BREngineConfig,
       segment: BRRenderSegment,
       startX: number,
       y: number,
-      rgbVal: number,
+      rgb: BRRGB,
       baseOpacity: number,
-      maxLinkDist: number = CONFIG.CONSTELLATION_LINK_DIST
   ): number {
-    const cfg = CONFIG.CONSTELLATION;
+    const _CFG = CFG.CONSTELLATION;
+    const dpr = brDict['DPR'];
 
-    return BRAccentsBase.drawMaskOrFallback(ctx, segment, startX, y, rgbVal, baseOpacity, (grains) => {
+    return BRAccentsBase.drawMaskOrFallback(ctx, cfg, segment, startX, y, rgb, baseOpacity, (grains) => {
       const p = BRAccentsBase.clamp01(segment.progress);
-      const fadeOut = BRAccentsBase.fadeOutWindow(p, cfg.fadeOutStart);
+      const fadeOut = BRAccentsBase.fadeOutWindow(p, _CFG.fadeOutStart);
 
-      BRAccentsBase.drawTextReveal(ctx, segment.text, startX, y, rgbVal, baseOpacity, p, cfg.revealStart);
+      BRAccentsBase.drawTextReveal(ctx, cfg, segment.text, startX, y, rgb, baseOpacity, p, _CFG.revealStart);
 
-      if (fadeOut > CONFIG.MIN_OPACITY) {
-        const linePhase = BRAccentsBase.clamp01((p - cfg.lineStart) / cfg.lineDur);
-        const links = segment.constellationLinks ?? BRAccentsMask.buildConstellationLinks(grains, maxLinkDist);
+      if (fadeOut > CFG.MIN_OPACITY) {
+        const linePhase = BRAccentsBase.clamp01((p - _CFG.lineStart) / _CFG.lineDur);
+        const links = segment.constellationLinks ?? BRAccentsMask.buildConstellationLinks(grains);
 
-        if (linePhase > CONFIG.MIN_OPACITY && links.length > 0) {
+        if (linePhase > CFG.MIN_OPACITY && links.length > 0) {
           ctx.save();
-          ctx.strokeStyle = config.activeTextColor;
-          ctx.lineWidth = CONFIG.CONSTELLATION_LINE_WIDTH * dpr;
-          ctx.globalAlpha = baseOpacity * linePhase * fadeOut * cfg.lineMaxAlpha;
+          ctx.strokeStyle = cfg.accentColor;
+          ctx.lineWidth = CFG.CONSTELLATION_LINE_WIDTH * dpr;
+          ctx.globalAlpha = baseOpacity * linePhase * fadeOut * _CFG.lineMaxAlpha;
           ctx.beginPath();
           for (let k = 0; k < links.length; k++) {
             const [i, j] = links[k];
@@ -716,22 +754,22 @@ export class BRAccentsMask {
           ctx.restore();
         }
 
-        this.drawMaskParticles(ctx, config, dpr, grains, startX, y, baseOpacity, (g) => {
-          const starAppear = BRAccentsBase.clamp01((p - g.delayRatio) / cfg.starAppearDur);
+        this.drawMaskParticles(ctx, cfg, grains, startX, y, baseOpacity, (g) => {
+          const starAppear = BRAccentsBase.clamp01((p - g.delayRatio) / _CFG.starAppearDur);
 
           if (starAppear <= 0) {
             return null;
           }
 
-          const twinkle = cfg.twinkleBase + cfg.twinkleAmp * Math.sin(p * g.pulseSpeed + g.phase);
+          const twinkle = _CFG.twinkleBase + _CFG.twinkleAmp * Math.sin(p * g.pulseSpeed + g.phase);
           const ease = BRAccentsBase.easeOutCubic(starAppear);
 
           return {
             localT: starAppear,
             ease,
             alpha: ease * fadeOut * twinkle,
-            blur: cfg.blurBase + twinkle * cfg.blurTwinkleBoost,
-            size: g.size * (cfg.sizeBase + twinkle * cfg.sizeTwinkleBoost),
+            blur: _CFG.blurBase + twinkle * _CFG.blurTwinkleBoost,
+            size: g.size * (_CFG.sizeBase + twinkle * _CFG.sizeTwinkleBoost),
           };
         });
       }

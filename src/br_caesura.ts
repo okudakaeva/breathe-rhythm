@@ -88,17 +88,22 @@ export class BRCaesura {
       if (isLetter && start === -1) {
         start = i;
       } else if (!isLetter && start !== -1) {
-        const end = i - 1;
-        const word = chars.slice(start, end + 1).join('');
+        const wordEnd = i - 1;
+        const word = chars.slice(start, wordEnd + 1).join('');
         const lower = word.toLowerCase();
         const isShortOrClitic = word.length <= 3 || CLITICS.has(lower);
-        const nextChar = chars[i] ?? '';
-        const hasPunctuationAfter = /[,.;:!?—–-]/.test(nextChar);
+
+        let attachEnd = wordEnd;
+        while (attachEnd + 1 < chars.length && /[:;!?]/.test(chars[attachEnd + 1])) {
+          attachEnd++;
+        }
+
+        const hasPunctuationAfter = attachEnd > wordEnd || /[—–-]/.test(chars[i] ?? '');
 
         words.push({
           word,
           startIdx: start,
-          endIdx: end,
+          endIdx: attachEnd,
           isClitic: isShortOrClitic,
           hasPunctuationAfter,
         });
