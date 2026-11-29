@@ -1,4 +1,4 @@
-import { BRContext, BRCtxMetrics, BREngineConfig } from './types.ts';
+import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol } from './types.ts';
 import { BRAccentsBase, BREffects, BRRenderSegment } from './effects/br_effects.ts';
 import { brDict } from './br_dictionary.ts';
 import { BRUtils } from './br_utils';
@@ -174,7 +174,7 @@ export class BRRenderer {
   }
 
   private reset (): void {
-    BREffects.reset();
+    BREffects.reset(this.engineConfig);
     this.activeLineIdx = 0;
     this.currentScrollY = 0;
     this.isFinished = false;
@@ -214,6 +214,31 @@ export class BRRenderer {
 
       BREffects.triggerFlash(this.ctx, x, y, spreadX, brDict['FLASH_COUNT']);
     }
+  }
+
+  public triggerFocal (
+      lineIndex: number,
+      symbol: BRFocalSymbol,
+      size: BRFocalSize,
+      alignRightEdge: boolean
+  ): void {
+    const line = this.lines[lineIndex];
+    if (!line || line.rendered.length === 0) {
+      return;
+    }
+
+    this.ctx.font = this.metrics.font;
+    this.ctx.letterSpacing = this.metrics.letterSpacing;
+
+    const chars = Array.from(line.rendered);
+    const lastChar = chars[chars.length - 1] ?? '';
+    const prefix = chars.slice(0, -1).join('');
+
+    const charX = this.metrics.paddingX + this.ctx.measureText(prefix).width;
+    const charWidth = this.ctx.measureText(lastChar).width;
+    const lineY = this.metrics.initialY + (lineIndex * this.metrics.lineHeight) - this.currentScrollY;
+
+    BREffects.triggerFocal(symbol, size, charX, lineY, charWidth, alignRightEdge);
   }
 
   public drawFrame (): void {
@@ -261,6 +286,8 @@ export class BRRenderer {
         this.drawStaticLine(line.rendered, x, y, rgbVal, opacity, shadowBlur);
       }
     }
+
+    BREffects.drawFocals(this.ctx, this.engineConfig, dt);
   }
 
   public updateResponsiveMetrics (): void {
@@ -392,12 +419,13 @@ export class BRRenderer {
     });
   }
 
-  public dispose (): void {
+  public dispose (destroy: boolean = false): void {
+    BREffects.reset(this.engineConfig,!destroy);
+
     this.lines.forEach(line => {
       line.segments.forEach(seg => BREffects.disposeSegment(seg));
       line.segments.length = 0;
     });
-    BREffects.reset();
   }
 
   public snapScroll (): void {

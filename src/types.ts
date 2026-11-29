@@ -1,5 +1,7 @@
-export type BRTokenType = 'char' | 'hellip' | 'dash' | 'pause' | 'effect' | 'ending' | 'separators' | 'colon' | 'tag';
-export type BREffectType = 'syllabic' | 'mask' | 'particles' | 'simple';
+export type BRTokenType = 'char' | 'hellip' | 'dash' | 'pause' | 'effect' | 'ending' | 'separators' | 'colon' | 'tag' | 'focal';
+export type BREffectType = 'syllabic' | 'mask' | 'particles' | 'simple' | 'focal';
+export type BRFocalSymbol = 'bloom' | 'tear' | 'star' | 'rose';
+export type BRFocalSize = 'big' | 'middle' | 'small';
 export type BRColor = string | CanvasGradient | CanvasPattern;
 export type BRContext = CanvasRenderingContext2D;
 export type BRTemplate = { open: string; close: string, end?: string };
@@ -9,6 +11,7 @@ export interface BREngineConfig {
   textColor: number;
   activeTextColor: string;
   shadowColor: string;
+  accentColor: string;
   finishedShadowColor: string;
   font: string;
   paddingX: number;
@@ -36,6 +39,9 @@ export interface BRToken {
   delay: number;
   tag?: string;
   param?: string;
+  focalSymbol?: BRFocalSymbol;
+  focalSize?: BRFocalSize;
+  focalAlignRight?: boolean;
 }
 
 export interface BRCtxMetrics {
@@ -45,3 +51,16 @@ export interface BRCtxMetrics {
   lineHeight: number;
   initialY: number;
 }
+
+export interface BRFocalSpec {
+  symbol: BRFocalSymbol;
+  size: BRFocalSize;
+  countOrIndex?: number;
+}
+
+export interface BRFocalPlacement {
+  charIndex: number;
+  alignRightEdge: boolean;
+  size: BRFocalSize;
+}
+

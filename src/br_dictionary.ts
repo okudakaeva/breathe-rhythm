@@ -116,6 +116,9 @@ export interface BRDictionary {
   readonly OVERLAY: string;
   readonly BASE: string;
   readonly NEON: string;
+  readonly WHITE: string;
+  readonly MUTED: string;
+  readonly ACCENT: string;
   readonly FONT_MONO: string;
   readonly FONT_SLAB: string;
   readonly BTN_SIZE: number;
@@ -131,6 +134,9 @@ type CssTokenKeys =
     | 'OVERLAY'
     | 'BASE'
     | 'NEON'
+    | "WHITE"
+    | "MUTED"
+    | 'ACCENT'
     | 'FONT_MONO'
     | 'FONT_SLAB'
     | 'BTN_SIZE'

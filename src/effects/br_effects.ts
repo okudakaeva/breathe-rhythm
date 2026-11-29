@@ -1,4 +1,4 @@
-import { BRContext, BRCtxMetrics, BREngineConfig } from '../types.ts';
+import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol } from '../types.ts';
 import { BRParticle } from './br_particle.ts';
 import { BRTags } from '../br_tags.ts';
 import { BRAccentsBase, BRRenderSegment } from './br_accents_base.ts';
@@ -6,6 +6,7 @@ import { BRAccentsMask, BRTextMaskMode } from './br_accents_mask.ts';
 import { BRAccentsParticle, BRParticleEffectMode } from './br_accents_particles.ts';
 import { BRAccentsSyllabic } from './br_accents_syllabic.ts';
 import { BRAccentsSimple } from './br_accents_simple.ts';
+import { BRAccentsFocal, BRFocalInstance } from './br_accents_focal.ts';
 
 export {
   BRAccentsBase,
@@ -28,6 +29,7 @@ type BRSegmentDrawer = (
 
 export class BREffects {
   private static _particles: BRParticle[] = [];
+  private static _focals: BRFocalInstance[] = [];
 
   private static readonly drawers: Record<string, BRSegmentDrawer> = {
     fireflies: (...args) => BRAccentsMask.drawFireflies(...args),
@@ -57,11 +59,16 @@ export class BREffects {
   // ============================================================================
 
   public static get hasParticles (): boolean {
-    return this._particles.length > 0;
+    return this._particles.length > 0 || this._focals.length > 0;
   }
 
-  public static reset (): void {
+  public static reset (config: BREngineConfig, prerender: boolean = true): void {
     this._particles = [];
+    this._focals = [];
+
+    if (prerender) {
+      BRAccentsFocal.preload(config.accentColor);
+    }
   }
 
   public static createSegment (
@@ -182,6 +189,33 @@ export class BREffects {
       p.update();
       p.draw();
       return !p.isDead();
+    });
+    ctx.restore();
+  }
+
+  public static triggerFocal (
+      symbol: BRFocalSymbol,
+      size: BRFocalSize,
+      x: number,
+      y: number,
+      charWidth: number,
+      alignRightEdge: boolean
+  ): void {
+    this._focals.push(BRAccentsFocal.createInstance(symbol, size, x, y, charWidth, alignRightEdge));
+  }
+
+  public static drawFocals (ctx: BRContext, config: BREngineConfig, dt: number): void {
+    if (this._focals.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    this._focals = this._focals.filter(inst => {
+      if (dt > 0) {
+        inst.progress = Math.min(1, inst.progress + dt / inst.duration);
+      }
+      BRAccentsFocal.draw(ctx, config, inst);
+      return inst.progress < 1;
     });
     ctx.restore();
   }
