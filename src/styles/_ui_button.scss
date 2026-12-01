@@ -21,7 +21,7 @@ ui-button {
     align-items: center;
 
     &:hover:not(:disabled) {
-      background: var(--white);
+      background: rgb(from var(--base) r g b / 0.75);
       border-color: var(--dissolved);
       color: var(--bgr);
       box-shadow: 0 0 15px rgb(from var(--dissolved) r g b / 0.55);
