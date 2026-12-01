@@ -573,11 +573,22 @@ export class BRAccentsSyllabic {
       epicentreX = accW + (segment.syllableWidths?.[epicentreIdx] ?? ctx.measureText(parts[epicentreIdx]).width) / 2;
     }
 
-    BRAccentsBase.drawRippleWave(ctx, cfg, segment, Array.from(segment.text), fullTextWidth, startX, y, rgb, baseOpacity, p, {
-      ..._CFG,
-      epicentreX,
-      reverse: false,
-    });
+    BRAccentsBase.drawRippleWave(
+        ctx,
+        cfg,
+        segment,
+        Array.from(segment.text),
+        fullTextWidth,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        p,
+        {
+          ..._CFG,
+          epicentreX,
+        }
+    );
 
     return fullTextWidth;
   }

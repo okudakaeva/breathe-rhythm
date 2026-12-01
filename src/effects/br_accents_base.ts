@@ -112,6 +112,31 @@ export interface BRGlyphPoint {
   xNorm: number;
 }
 
+export interface BRWindSpawnConfig {
+  waves: number;
+  minTextWidth: number;
+  desktop: { density: number; maxCount: number; minCount: number };
+  mobile: { density: number; maxCount: number; minCount: number };
+  startXBase: number;
+  startXRange: number;
+  endXPad: number;
+  endXRange: number;
+  baseYOffsetRatio: number;
+  baseYSpreadRatio: number;
+  sizeMin: number;
+  sizeRange: number;
+  waveAmpMin: number;
+  waveAmpRange: number;
+  waveFreqMin: number;
+  waveFreqRange: number;
+  waveDelayStep: number;
+  delayJitter: number;
+  speedMin: number;
+  speedRange: number;
+  alphaMin: number;
+  alphaRange: number;
+}
+
 const CFG = {
   CORE_RADIUS: 4,
   DEFAULT_PIVOT_Y_OFFSET: 8,
@@ -560,7 +585,6 @@ export class BRAccentsBase {
       p: number,
       options: {
         epicentreX: number;
-        reverse: boolean;
         ringsCount: number;
         waveWidth: number;
         minTravelDist: number;
@@ -581,13 +605,14 @@ export class BRAccentsBase {
         textRevealDur?: number;
         passLeadRatio?: number;
         passSpanRatio?: number;
+        washOut?: boolean;
       }
   ): void {
     const dpr = brDict['DPR'];
     const sprite = segment.sprite;
     const fontScale = this.getFontScale(ctx.font);
-    const maxSpan = options.reverse ? options.epicentreX : fullTextWidth - options.epicentreX;
-    const travelDistance = Math.max(maxSpan, options.minTravelDist) + options.travelPad * (options.reverse ? fontScale : 1);
+    const maxSpan = fullTextWidth - options.epicentreX;
+    const travelDistance = Math.max(maxSpan, options.minTravelDist) + options.travelPad * fontScale;
     const waveRadius = p * travelDistance * options.waveSpeedMult;
 
     ctx.save();
@@ -632,12 +657,11 @@ export class BRAccentsBase {
       const ch = chars[c];
       const chW = segment.charWidths?.[c] ?? ctx.measureText(ch).width;
       const charCenterRel = (cursorX - startX) + chW * 0.5;
-      const dist = options.reverse
-          ? options.epicentreX - charCenterRel
-          : charCenterRel - options.epicentreX;
+      const dist = charCenterRel - options.epicentreX;
 
       let charAlpha = baseOpacity * baseReveal;
-      if (options.reverse) {
+
+      if (options.washOut) {
         const lead = options.passLeadRatio ?? 0.4;
         const span = options.passSpanRatio ?? 1.4;
         const passT = this.clamp01((waveRadius - dist + waveWidth * lead) / (waveWidth * span));
@@ -675,5 +699,41 @@ export class BRAccentsBase {
     }
 
     ctx.restore();
+  }
+
+  public static createWindGusts (
+      ctx: BRContext,
+      metrix: BRCtxMetrics,
+      text: string,
+      spawnCfg: BRWindSpawnConfig
+  ): BRWindGustParticle[] {
+    ctx.font = metrix.font;
+    ctx.letterSpacing = metrix.letterSpacing;
+
+    const textWidth = Math.max(spawnCfg.minTextWidth, Math.ceil(ctx.measureText(text).width));
+    const fontSize = BRUtils.extractFontSize(metrix.font);
+    const fontScale = this.getFontScale(metrix.font);
+    const budget = this.isMobileViewport() ? spawnCfg.mobile : spawnCfg.desktop;
+    const count = Math.min(budget.maxCount, Math.max(budget.minCount, Math.round(textWidth * budget.density)));
+    const gusts: BRWindGustParticle[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const waveIndex = i % Math.max(1, spawnCfg.waves);
+
+      gusts.push({
+        startX: (spawnCfg.startXBase - Math.random() * spawnCfg.startXRange) * fontScale,
+        endX: textWidth + (spawnCfg.endXPad + Math.random() * spawnCfg.endXRange) * fontScale,
+        baseY: -fontSize * spawnCfg.baseYOffsetRatio + (Math.random() - 0.5) * (fontSize * spawnCfg.baseYSpreadRatio),
+        size: (spawnCfg.sizeMin + Math.random() * spawnCfg.sizeRange) * fontScale,
+        waveAmp: (spawnCfg.waveAmpMin + Math.random() * spawnCfg.waveAmpRange) * fontScale,
+        waveFreq: (spawnCfg.waveFreqMin + Math.random() * spawnCfg.waveFreqRange) * Math.PI,
+        phase: Math.random() * Math.PI * 2,
+        delayRatio: waveIndex * spawnCfg.waveDelayStep + Math.random() * spawnCfg.delayJitter,
+        speedMulti: spawnCfg.speedMin + Math.random() * spawnCfg.speedRange,
+        alphaMax: spawnCfg.alphaMin + Math.random() * spawnCfg.alphaRange,
+      });
+    }
+
+    return gusts;
   }
 }

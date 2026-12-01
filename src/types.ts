@@ -19,7 +19,7 @@ export enum BREffectType {
   focal = 'focal',
   destroy = 'destroy',
 }
-export type BRDestroyMode = 'scatter' | 'shatter' | 'wash' | 'erase' | 'crumble' | 'burn';
+export type BRDestroyMode = 'scatter' | 'fracture' | 'wash' | 'erase' | 'dissolve' | 'burn';
 export type BRFocalSymbol = 'bloom' | 'rose' | 'star' | 'tear' | 'petal' | 'heart';
 export type BRFocalSize = 'big' | 'middle' | 'small';
 export type BRColor = string;

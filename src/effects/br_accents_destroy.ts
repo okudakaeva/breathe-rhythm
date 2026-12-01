@@ -6,7 +6,6 @@ import {
   BRMaskParticle,
   BRRenderSegment,
   BRTextSprite,
-  BRWindGustParticle,
 } from './br_accents_base.ts';
 import { BRAccentsMask } from './br_accents_mask.ts';
 import { BRUtils } from '../br_utils.ts';
@@ -31,9 +30,9 @@ const CFG = {
     minTextWidth: 40,
     desktop: { density: 0.55, maxCount: 210, minCount: 75 },
     mobile: { density: 0.34, maxCount: 120, minCount: 45 },
-    startXPad: 50,
+    startXBase: -50,
     startXRange: 120,
-    endXBase: -60,
+    endXPad: 60,
     endXRange: 140,
     baseYOffsetRatio: 0.35,
     baseYSpreadRatio: 1.15,
@@ -58,7 +57,7 @@ const CFG = {
     charFadeDur: 0.48,
   },
 
-  CRUMBLE: {
+  DISSOLVE: {
     charSeedMult: 19.37,
     textFadeStart: 0.15,
     textSpread: 0.65,
@@ -115,7 +114,7 @@ const CFG = {
     brushMidAlpha: 0.42,
   },
 
-  SHATTER: {
+  FRACTURE: {
     rimMaxProgress: 0.9,
     lineRevealEnd: 0.75,
     lineBaseWidth: 0.8,
@@ -307,34 +306,6 @@ export class BRAccentsDestroy {
     return canvas;
   }
 
-  private static createReverseWindGusts (metrix: BRCtxMetrics, fullWidth: number): BRWindGustParticle[] {
-    const _CFG = CFG.SCATTER;
-    const textWidth = Math.max(_CFG.minTextWidth, Math.ceil(fullWidth));
-    const fontSize = BRUtils.extractFontSize(metrix.font);
-    const fontScale = BRAccentsBase.getFontScale(metrix.font);
-    const budget = BRAccentsBase.isMobileViewport() ? _CFG.mobile : _CFG.desktop;
-    const count = Math.min(budget.maxCount, Math.max(budget.minCount, Math.round(textWidth * budget.density)));
-    const gusts: BRWindGustParticle[] = [];
-
-    for (let i = 0; i < count; i++) {
-      const waveIndex = i % _CFG.waves;
-      gusts.push({
-        startX: textWidth + (_CFG.startXPad + Math.random() * _CFG.startXRange) * fontScale,
-        endX: (_CFG.endXBase - Math.random() * _CFG.endXRange) * fontScale,
-        baseY: -fontSize * _CFG.baseYOffsetRatio + (Math.random() - 0.5) * (fontSize * _CFG.baseYSpreadRatio),
-        size: (_CFG.sizeMin + Math.random() * _CFG.sizeRange) * fontScale,
-        waveAmp: (_CFG.waveAmpMin + Math.random() * _CFG.waveAmpRange) * fontScale,
-        waveFreq: (_CFG.waveFreqMin + Math.random() * _CFG.waveFreqRange) * Math.PI,
-        phase: Math.random() * Math.PI * 2,
-        delayRatio: waveIndex * _CFG.waveDelayStep + Math.random() * _CFG.delayJitter,
-        speedMulti: _CFG.speedMin + Math.random() * _CFG.speedRange,
-        alphaMax: _CFG.alphaMin + Math.random() * _CFG.alphaRange,
-      });
-    }
-
-    return gusts;
-  }
-
   private static createBurnList (
       ctx: BRContext,
       metrix: BRCtxMetrics,
@@ -354,13 +325,13 @@ export class BRAccentsDestroy {
       list.push({
         x: pt.x,
         y: pt.y,
-        vx: -(_CFG.ashDriftMin + Math.random() * _CFG.ashDriftRange) * fontScale,
+        vx: (_CFG.ashDriftMin + Math.random() * _CFG.ashDriftRange) * fontScale,
         vy: -(_CFG.ashRiseMin + Math.random() * _CFG.ashRiseRange) * fontScale,
         size: (_CFG.ashSizeMin + Math.random() * _CFG.ashSizeRange) * fontScale,
         waveAmp: _CFG.ashWobbleAmp * fontScale,
         waveFreq: _CFG.ashWobbleFreq,
         phase: Math.random() * Math.PI * 2,
-        delayRatio: (1 - pt.xNorm) * _CFG.burnFrontSpread + Math.random() * _CFG.burnDelayJitter,
+        delayRatio: pt.xNorm * _CFG.burnFrontSpread + Math.random() * _CFG.burnDelayJitter,
         lifeWindow: _CFG.ashLifeMin + Math.random() * _CFG.ashLifeRange,
         alphaMax: Math.random() > _CFG.emberChance ? _CFG.ashMaxAlpha : -_CFG.ashMaxAlpha,
       });
@@ -387,8 +358,8 @@ export class BRAccentsDestroy {
     for (let idx = 0; idx < chars.length; idx++) {
       const ch = chars[idx];
       const charWidth = st.charWidths[idx] ?? ctx.measureText(ch).width;
-      const revNorm = total > 1 ? (total - 1 - idx) / (total - 1) : 0;
-      const startThreshold = revNorm * _CFG.charStartSpread + _CFG.charStartOffset;
+      const fwdNorm = total > 1 ? idx / (total - 1) : 0;
+      const startThreshold = fwdNorm * _CFG.charStartSpread + _CFG.charStartOffset;
       const t = BRAccentsBase.clamp01((p - startThreshold) / _CFG.charFadeDur);
       const remain = 1 - BRAccentsBase.easeOutCubic(t);
 
@@ -411,7 +382,7 @@ export class BRAccentsDestroy {
     });
   }
 
-  private static drawCrumble (
+  private static drawDissolve (
       ctx: BRContext,
       cfg: BREngineConfig,
       segment: BRRenderSegment,
@@ -422,7 +393,7 @@ export class BRAccentsDestroy {
       baseOpacity: number,
       p: number
   ): void {
-    const _CFG = CFG.CRUMBLE;
+    const _CFG = CFG.DISSOLVE;
     const grains = st.grains;
 
     if (!grains || grains.length === 0) {
@@ -505,11 +476,23 @@ export class BRAccentsDestroy {
       baseOpacity: number,
       p: number
   ): void {
-    BRAccentsBase.drawRippleWave(ctx, cfg, segment, st.chars, st.fullWidth, startX, y, rgb, baseOpacity, p, {
-      ...CFG.WASH,
-      epicentreX: st.fullWidth,
-      reverse: true,
-    });
+    BRAccentsBase.drawRippleWave(
+        ctx,
+        cfg,
+        segment,
+        st.chars,
+        st.fullWidth,
+        startX,
+        y,
+        rgb,
+        baseOpacity,
+        p,
+        {
+          ...CFG.WASH,
+          epicentreX: 0,
+          washOut: true,
+        })
+    ;
   }
 
   private static drawErase (
@@ -544,7 +527,7 @@ export class BRAccentsDestroy {
     const jitterAmp = st.fontSize * _CFG.jitterYRatio;
     const brushDiam = brushR * 2;
     const stampStroke = (passIdx: number, tMax: number) => {
-      const baseX = st.fullWidth + brushR * 0.5 - passIdx * stepX;
+      const baseX = -brushR * 0.5 + passIdx * stepX;
       const down = passIdx % 2 === 0;
       const jitter1 = Math.sin(passIdx * _CFG.jitterFreq1) * jitterAmp;
       const jitter2 = Math.cos(passIdx * _CFG.jitterFreq2) * jitterAmp;
@@ -594,7 +577,7 @@ export class BRAccentsDestroy {
         fillAlphaFn: (holeT: number) => number;
       }
   ): void {
-    const _CFG = CFG.SHATTER;
+    const _CFG = CFG.FRACTURE;
     const lineP = BRAccentsBase.clamp01(p / _CFG.lineRevealEnd);
 
     if (lineP > 0 && links.length > 0 && options.lineAlpha > CFG.MIN_ALPHA) {
@@ -637,7 +620,7 @@ export class BRAccentsDestroy {
     }
   }
 
-  private static drawShatter (
+  private static drawFracture (
       ctx: BRContext,
       cfg: BREngineConfig,
       segment: BRRenderSegment,
@@ -648,7 +631,7 @@ export class BRAccentsDestroy {
       baseOpacity: number,
       p: number
   ): void {
-    const _CFG = CFG.SHATTER;
+    const _CFG = CFG.FRACTURE;
     const sprite = segment.sprite;
     const wctx = st.workCtx;
     const dctx = st.detailCtx;
@@ -756,16 +739,20 @@ export class BRAccentsDestroy {
       st.isBurnBaked = true;
     }
 
-    const ease = BRAccentsBase.easeOutQuad(p);
-    const burnFrontX = st.fullWidth * (1 - ease);
     const glowFeather = _CFG.glowFeather * st.fontScale;
     const burnFeather = _CFG.burnFeather * st.fontScale;
+    const burnFrontX = -burnFeather * 0.5 + (st.fullWidth + burnFeather) * p;
 
     this.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
 
-    const eraseGrad = wctx.createLinearGradient(burnFrontX - burnFeather, 0, burnFrontX + burnFeather * 0.5, 0);
-    eraseGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    eraseGrad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    const eraseGrad = wctx.createLinearGradient(
+        burnFrontX - burnFeather * 0.5,
+        0,
+        burnFrontX + burnFeather,
+        0
+    );
+    eraseGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    eraseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
     wctx.fillStyle = eraseGrad;
     wctx.fillRect(-sprite.padX, -sprite.baselineY, sprite.width, sprite.height);
@@ -776,8 +763,8 @@ export class BRAccentsDestroy {
 
     if (dctx && p < _CFG.cleanStart) {
       const glowAlpha = Math.sin(p * Math.PI) * baseOpacity * _CFG.glowMaxAlpha;
-      const clipLeft = Math.max(0, sprite.padX + burnFrontX - glowFeather);
-      const clipRight = Math.min(sprite.width, sprite.padX + burnFrontX + glowFeather * 0.6);
+      const clipLeft = Math.max(0, sprite.padX + burnFrontX - glowFeather * 0.4);
+      const clipRight = Math.min(sprite.width, sprite.padX + burnFrontX + glowFeather * 0.9);
       const clipW = clipRight - clipLeft;
 
       if (glowAlpha > CFG.MIN_ALPHA && clipW > 1) {
@@ -867,9 +854,9 @@ export class BRAccentsDestroy {
     const fontSize = BRUtils.extractFontSize(metrix.font);
     const fontScale = BRAccentsBase.getFontScale(metrix.font);
     const outlineSprite = this.createGhostSprite(ctx, cfg, metrix, text, fontScale);
-    const needsWork = mode === 'erase' || mode === 'shatter' || mode === 'burn';
+    const needsWork = mode === 'erase' || mode === 'fracture' || mode === 'burn';
     const workCanvas = document.createElement('canvas');
-    const needsDetail = mode === 'shatter' || mode === 'burn';
+    const needsDetail = mode === 'fracture' || mode === 'burn';
     const detailCanvas = document.createElement('canvas');
 
     workCanvas.width = needsWork ? outlineSprite.canvas.width : 0;
@@ -880,9 +867,9 @@ export class BRAccentsDestroy {
     let grains: BRMaskParticle[] | undefined;
     let constellationLinks: Array<[number, number]> | undefined;
 
-    if (mode === 'crumble') {
+    if (mode === 'dissolve') {
       grains = BRAccentsMask.sampleTextMask(ctx, metrix, text, 'glitter');
-    } else if (mode === 'shatter') {
+    } else if (mode === 'fracture') {
       grains = BRAccentsMask.sampleTextMask(ctx, metrix, text, 'constellation');
       constellationLinks = BRAccentsMask.buildConstellationLinks(grains);
     }
@@ -904,7 +891,7 @@ export class BRAccentsDestroy {
       workCtx: needsWork ? workCanvas.getContext(brDict['CONTEXT']) : null,
       detailCanvas,
       detailCtx: needsDetail ? detailCanvas.getContext(brDict['CONTEXT']) : null,
-      gusts: mode === 'scatter' ? this.createReverseWindGusts(metrix, fullWidth) : [],
+      gusts: mode === 'scatter' ? BRAccentsBase.createWindGusts(ctx, metrix, text, CFG.SCATTER) : [],
       grains,
       constellationLinks,
       eraseBrush,
@@ -964,8 +951,8 @@ export class BRAccentsDestroy {
       case 'scatter':
         this.drawScatter(ctx, cfg, st, startX, y, rgb, layerOpacity, p);
         break;
-      case 'crumble':
-        this.drawCrumble(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
+      case 'dissolve':
+        this.drawDissolve(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'wash':
         this.drawWash(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
@@ -973,8 +960,8 @@ export class BRAccentsDestroy {
       case 'erase':
         this.drawErase(ctx, segment, st, startX, y, layerOpacity, p);
         break;
-      case 'shatter':
-        this.drawShatter(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
+      case 'fracture':
+        this.drawFracture(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'burn':
         this.drawBurn(ctx, cfg, segment, st, startX, y, layerOpacity, p);

@@ -51,10 +51,10 @@ export class BREffects {
     sparkle: (...args) => BRAccentsSyllabic.drawSparkle(...args),
     orbit: (...args) => BRAccentsSyllabic.drawOrbit(...args),
     scatter: (...args) => BRAccentsDestroy.drawSegment(...args),
-    shatter: (...args) => BRAccentsDestroy.drawSegment(...args),
+    fracture: (...args) => BRAccentsDestroy.drawSegment(...args),
     wash: (...args) => BRAccentsDestroy.drawSegment(...args),
     erase: (...args) => BRAccentsDestroy.drawSegment(...args),
-    crumble: (...args) => BRAccentsDestroy.drawSegment(...args),
+    dissolve: (...args) => BRAccentsDestroy.drawSegment(...args),
     burn: (...args) => BRAccentsDestroy.drawSegment(...args),
   };
 

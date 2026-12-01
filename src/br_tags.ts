@@ -10,10 +10,10 @@ export interface BRTagMeta {
 export class BRTags {
   private static readonly destroyTags = [
     'scatter',
-    'shatter',
+    'fracture',
     'wash',
     'erase',
-    'crumble',
+    'dissolve',
     'burn',
   ] as const satisfies readonly BRDestroyMode[];
   private static readonly focalSymbols = [
@@ -195,13 +195,13 @@ export class BRTags {
           brDict['SCATTER_PAD_DURATION']
       ),
     },
-    shatter: {
+    fracture: {
       type: BREffectType.destroy,
       calcDuration: (text, cfg) => BRTags.calcTextDuration(
           text,
           cfg,
-          brDict['SHATTER_MIN_DURATION'],
-          brDict['SHATTER_PAD_DURATION']
+          brDict['FRACTURE_MIN_DURATION'],
+          brDict['FRACTURE_PAD_DURATION']
       ),
     },
     wash: {
@@ -222,13 +222,13 @@ export class BRTags {
           brDict['ERASE_PAD_DURATION']
       ),
     },
-    crumble: {
+    dissolve: {
       type: BREffectType.destroy,
       calcDuration: (text, cfg) => BRTags.calcTextDuration(
           text,
           cfg,
-          brDict['CRUMBLE_MIN_DURATION'],
-          brDict['CRUMBLE_PAD_DURATION']
+          brDict['DISSOLVE_MIN_DURATION'],
+          brDict['DISSOLVE_PAD_DURATION']
       ),
     },
     burn: {

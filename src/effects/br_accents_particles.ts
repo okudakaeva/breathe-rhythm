@@ -14,7 +14,7 @@ const CFG = {
   },
 
   WIND_SPAWN: {
-    defaultWaves: 3,
+    waves: 3,
     minTextWidth: 40,
     desktop: { density: 0.45, maxCount: 180, minCount: 65 },
     mobile: { density: 0.28, maxCount: 100, minCount: 40 },
@@ -210,35 +210,7 @@ export class BRAccentsParticle {
       metrix: BRCtxMetrics,
       text: string,
   ): BRWindGustParticle[] {
-
-    ctx.font = metrix.font;
-    ctx.letterSpacing = metrix.letterSpacing;
-
-    const _CFG = CFG.WIND_SPAWN;
-    const textWidth = Math.max(_CFG.minTextWidth, Math.ceil(ctx.measureText(text).width));
-    const fontSize = BRUtils.extractFontSize(metrix.font);
-    const gusts: BRWindGustParticle[] = [];
-    const budget = BRAccentsBase.isMobileViewport() ? _CFG.mobile : _CFG.desktop;
-    const count = Math.min(budget.maxCount, Math.max(budget.minCount, Math.round(textWidth * budget.density)));
-
-    for (let i = 0; i < count; i++) {
-      const waveIndex = i % Math.max(1, CFG.WIND_SPAWN.defaultWaves);
-
-      gusts.push({
-        startX: _CFG.startXBase - Math.random() * _CFG.startXRange,
-        endX: textWidth + _CFG.endXPad + Math.random() * _CFG.endXRange,
-        baseY: -fontSize * _CFG.baseYOffsetRatio + (Math.random() - 0.5) * (fontSize * _CFG.baseYSpreadRatio),
-        size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
-        waveAmp: _CFG.waveAmpMin + Math.random() * _CFG.waveAmpRange,
-        waveFreq: (_CFG.waveFreqMin + Math.random() * _CFG.waveFreqRange) * Math.PI,
-        phase: Math.random() * Math.PI * 2,
-        delayRatio: waveIndex * _CFG.waveDelayStep + Math.random() * _CFG.delayJitter,
-        speedMulti: _CFG.speedMin + Math.random() * _CFG.speedRange,
-        alphaMax: _CFG.alphaMin + Math.random() * _CFG.alphaRange,
-      });
-    }
-
-    return gusts;
+    return BRAccentsBase.createWindGusts(ctx, metrix, text, CFG.WIND_SPAWN);
   }
 
   public static createFlowParticles (
