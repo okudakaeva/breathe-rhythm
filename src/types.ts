@@ -50,6 +50,8 @@ export interface BRParserConfig {
   ending: number;
   separators: number;
   colon: number;
+  broken: number;
+  introBroken: number;
 }
 
 export interface BRToken {

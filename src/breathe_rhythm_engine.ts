@@ -1,4 +1,11 @@
-import { BREngineConfig, BRFocalSize, BRFocalSymbol, BRParserConfig, BRToken, BRTokenType } from './types.ts';
+import {
+  BREngineConfig,
+  BRFocalSize,
+  BRFocalSymbol,
+  BRParserConfig,
+  BRToken,
+  BRTokenType
+} from './types.ts';
 import { BR_PARSER_CONFIG, BRParser } from './br_parser.ts';
 import { BRRenderer } from './br_renderer.ts';
 import { BRDelay } from './br_delay.ts';
@@ -287,6 +294,7 @@ export class BreatheRhythmEngine extends HTMLElement {
 
       const isLastLine = l === this.tokens.length - 1;
       let remainingDestroy = 0;
+      let lastContentToken: BRToken | undefined;
 
       for (let t = 0; t < lineTokens.length; t++) {
         const token = lineTokens[t];
@@ -295,9 +303,22 @@ export class BreatheRhythmEngine extends HTMLElement {
         } else if (remainingDestroy > 0) {
           remainingDestroy = Math.max(0, remainingDestroy - token.delay);
         }
+
+        if (
+            token.type !== BRTokenType.focal
+            && token.type !== BRTokenType.destroy
+            && token.type !== BRTokenType.effect
+            && token.type !== BRTokenType.pause
+            && token.type !== BRTokenType.tag
+        ) {
+          lastContentToken = token;
+        }
       }
 
-      const baseLineDelay = isLastLine ? this.engineConfig.finalDelay : this.engineConfig.lineEndDelay;
+      const isAfterHellip = lastContentToken?.type === BRTokenType.hellip;
+      const baseLineDelay = isLastLine
+          ? this.engineConfig.finalDelay
+          : (isAfterHellip ? 0 : this.engineConfig.lineEndDelay);
       const delayAfterLine = Math.max(baseLineDelay, remainingDestroy);
 
       yield { type: 'line-end', lineIndex: l, delay: delayAfterLine };

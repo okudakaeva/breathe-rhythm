@@ -5,6 +5,7 @@ import { BRCaesura } from './br_caesura.ts';
 
 export interface BRParserRules {
   hellip: string[];
+  broken: string[],
   dash: string[];
   ending: string[];
   separators: string[];
@@ -20,10 +21,13 @@ export const BR_PARSER_CONFIG: BRParserConfig = {
   ending: 500,
   separators: 400,
   colon: 700,
+  broken: 140,
+  introBroken: 350,
 };
 
 export const BR_PARSER_RULES: BRParserRules = {
-  hellip: ['…', '...'],
+  hellip: ['…', '...',],
+  broken: ['!..', '?..', '?!..', '!?..', '!!!', '???'],
   dash: ['-', '—'],
   ending: ['.', '!', '?'],
   separators: [',', ';'],
@@ -71,12 +75,14 @@ export class BRParser {
 
   private static scaleConfig (cfg: BRParserConfig, tagName: string, scale: number): BRParserConfig {
     return {
-      char: this.applyTempo(cfg.char, tagName, scale),
-      hellip: this.applyTempo(cfg.hellip, tagName, scale),
-      dash: this.applyTempo(cfg.dash, tagName, scale),
-      ending: this.applyTempo(cfg.ending, tagName, scale),
-      separators: this.applyTempo(cfg.separators, tagName, scale),
-      colon: this.applyTempo(cfg.colon, tagName, scale),
+      char: BRParser.applyTempo(cfg.char, tagName, scale),
+      hellip: BRParser.applyTempo(cfg.hellip, tagName, scale),
+      dash: BRParser.applyTempo(cfg.dash, tagName, scale),
+      ending: BRParser.applyTempo(cfg.ending, tagName, scale),
+      separators: BRParser.applyTempo(cfg.separators, tagName, scale),
+      colon: BRParser.applyTempo(cfg.colon, tagName, scale),
+      broken: BRParser.applyTempo(cfg.broken, tagName, scale),
+      introBroken: BRParser.applyTempo(cfg.introBroken, tagName, scale),
     };
   }
 
@@ -242,7 +248,7 @@ export class BRParser {
     let trailingPause = 0;
     const lastToken = innerTokens[innerTokens.length - 1];
 
-    if (lastToken && lastToken.type !== BRTokenType.char && lastToken.delay > cfg.char) {
+    if (lastToken && lastToken.type !== BRTokenType.char && lastToken.delay > cfg.broken) {
       trailingPause = lastToken.delay - cfg.char;
       lastToken.delay = cfg.char;
     }
@@ -273,6 +279,16 @@ export class BRParser {
     return new RegExp(`${ openEsc }${ pattern }${ closeEsc }`, 'g');
   }
 
+  private static isTrailingEnding (
+      afterChar: string,
+      endChar: string,
+      rules: BRParserRules = BR_PARSER_RULES,
+  ): boolean {
+    const isClosingTagNext = afterChar === rules.tag.open && endChar === (rules.tag.end ?? '/');
+
+    return afterChar === undefined || afterChar === ' ' || afterChar === '\n' || afterChar === '\r' || isClosingTagNext;
+  }
+
   // ============================================================================
   // ПУБЛИЧНЫЙ API
   // ============================================================================
@@ -292,6 +308,8 @@ export class BRParser {
       const third = lineStr[i + 2];
       const isHellip = rules.hellip.includes(current);
       const isDash = rules.dash.includes(next);
+      const slice4 = lineStr.slice(i, i + 4);
+      const isFourBroken = slice4.length === 4 && rules.broken.includes(slice4);
 
       if (current === rules.tag.open) {
         const tagMatch = lineStr.slice(i).match(tagRegex);
@@ -342,24 +360,33 @@ export class BRParser {
       }
 
       if (isHellip || rules.hellip.includes(`${ current }${ next }${ third }`)) {
+        const normalized = ['.', '.', '.'];
         const step = isHellip ? 1 : 3;
-        const afterChar = lineStr[i + step];
-        const isClosingTagNext =
-            afterChar === rules.tag.open && lineStr[i + step + 1] === (rules.tag.end ?? '/');
-        const isTrailingHellip =
-            afterChar === undefined ||
-            afterChar === ' ' ||
-            afterChar === '\n' ||
-            afterChar === '\r' ||
-            isClosingTagNext;
+        const isTrailingHellip = BRParser.isTrailingEnding(lineStr[i + step], lineStr[i + step + 1], rules);
 
         if (isTrailingHellip) {
-          tokens.push({ type: BRTokenType.hellip, value: '...', delay: cfg.hellip });
+          tokens.push({ type: BRTokenType.hellip, value: normalized.join(''), delay: cfg.hellip });
         } else {
-          ['.', '.', '.'].forEach(ch => {
+          normalized.forEach(ch => {
             tokens.push({ type: BRTokenType.char, value: ch, delay: cfg.char });
           });
         }
+
+        i += step;
+      } else if (
+          isFourBroken || rules.broken.includes(lineStr.slice(i, i + 3))
+      ) {
+        const step = isFourBroken ? 4 : 3;
+        const head = isFourBroken ? `${ current }${ next }` : current;
+        const isTrailing = BRParser.isTrailingEnding(lineStr[i + step], lineStr[i + step + 1], rules);
+
+        tokens.push({ type: BRTokenType.char, value: head, delay: cfg.broken });
+        tokens.push({ type: BRTokenType.char, value: third, delay: cfg.char });
+        tokens.push({
+          type: isTrailing ? BRTokenType.hellip : BRTokenType.char,
+          value: third,
+          delay: isTrailing ? cfg.hellip : cfg.introBroken,
+        });
 
         i += step;
       } else if (current === ' ' && isDash && third === ' ') {

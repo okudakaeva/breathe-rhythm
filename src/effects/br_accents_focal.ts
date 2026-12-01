@@ -751,8 +751,8 @@ export class BRAccentsFocal {
     const preset = SYMBOL_CFG[inst.symbol][inst.size];
     const { cx, cy } = this.getAnchorPos(inst, fontScale);
     const isFlower = BRAccentsFocal.isFlower(inst.symbol);
-    const isMobileFlower = BRAccentsBase.isMobileViewport() && isFlower;
-    const sizeMult = isMobileFlower ? CFG.SPRITE.mobileFlowerScale : 1;
+    const isMobileScaled = BRAccentsBase.isMobileViewport() && (isFlower || inst.symbol === 'heart');
+    const sizeMult = isMobileScaled ? CFG.SPRITE.mobileFlowerScale : 1;
     let alpha: number;
     let scale: number;
     let angle: number;

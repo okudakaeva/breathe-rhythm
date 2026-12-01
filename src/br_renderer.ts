@@ -263,30 +263,15 @@ export class BRRenderer {
       return;
     }
 
-    let remaining = targetText.length;
-    let firstCutIdx = line.segments.length;
+    const fullText = line.segments.map(s => s.text).join('');
+    const matchStart = fullText.lastIndexOf(targetText);
 
-    while (remaining > 0 && firstCutIdx > 0) {
-      firstCutIdx--;
-      const seg = line.segments[firstCutIdx];
-
-      if (seg.text.length <= remaining) {
-        remaining -= seg.text.length;
-      } else {
-        const keepLen = seg.text.length - remaining;
-        const headText = seg.text.slice(0, keepLen);
-        const tailText = seg.text.slice(keepLen);
-        seg.text = headText;
-        seg.totalWidth = undefined;
-        line.segments.splice(firstCutIdx + 1, 0, {
-          text: tailText,
-          progress: 1,
-          duration: 0,
-        });
-        firstCutIdx++;
-        remaining = 0;
-      }
+    if (matchStart === -1) {
+      return;
     }
+
+    const matchEnd = matchStart + targetText.length;
+    const nextSegments: BRRenderSegment[] = [];
     const destroySeg = BREffects.createSegment(
         this.ctx,
         this.engineConfig,
@@ -295,8 +280,45 @@ export class BRRenderer {
         targetText,
         duration
     );
-    line.segments.splice(firstCutIdx, line.segments.length - firstCutIdx, destroySeg);
+
+    let cursor = 0;
+    let inserted = false;
+
+    for (const seg of line.segments) {
+      const segStart = cursor;
+      const segEnd = cursor + seg.text.length;
+      cursor = segEnd;
+
+      if (segEnd <= matchStart || segStart >= matchEnd) {
+        nextSegments.push(seg);
+        continue;
+      }
+
+      if (segStart < matchStart) {
+        nextSegments.push({
+          text: seg.text.slice(0, matchStart - segStart),
+          progress: 1,
+          duration: 0,
+        });
+      }
+
+      if (!inserted) {
+        nextSegments.push(destroySeg);
+        inserted = true;
+      }
+
+      if (segEnd > matchEnd) {
+        nextSegments.push({
+          text: seg.text.slice(matchEnd - segStart),
+          progress: 1,
+          duration: 0,
+        });
+      }
+    }
+
+    line.segments.splice(0, line.segments.length, ...nextSegments);
   }
+
   public drawFrame (): void {
     const now = performance.now();
     const dt = this.isRunning ? Math.min(now - this.lastDrawTime, 100) : 0;
