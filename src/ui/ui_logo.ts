@@ -13,7 +13,7 @@ export class UILogo extends UIComponent {
           .map((ch, i) => `<span class="char" style="--i: ${ offset + i }">${ ch }</span>`)
           .join('');
 
-  public renderDots = (str: string) =>
+  private renderDots = (str: string) =>
       Array.from(str)
           .map((ch, i) => `<span class="dot" style="--d: ${ i }">${ ch }</span>`)
           .join('');

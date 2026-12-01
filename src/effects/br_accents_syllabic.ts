@@ -1,8 +1,8 @@
 import { BRContext, BREngineConfig, BRRGB } from '../types.ts';
-import { BRTags } from '../br_tags.ts';
 import { BRAccentsBase, BRRenderSegment } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
 import { BRUtils } from '../br_utils';
+import { BRCaesura } from '../br_caesura.ts';
 
 interface BRSyllableSliceContext {
   index: number;
@@ -31,7 +31,6 @@ interface BRPulseStyleOptions {
 }
 
 const CFG = {
-  DOT_BLUR: 14,
   MIN_ALPHA: 0.005,
   MIN_OPACITY: 0.01,
   PIVOT_Y_OFFSET: 8,
@@ -159,7 +158,7 @@ const CFG = {
 
 export class BRAccentsSyllabic {
   private static getSyllables (segment: BRRenderSegment): string[] {
-    return segment.syllables?.length ? segment.syllables : BRTags.splitIntoSyllables(segment.text);
+    return segment.syllables?.length ? segment.syllables : BRCaesura.splitIntoSyllables(segment.text);
   }
 
   private static parseSyllableParam (param: string | undefined, totalSyllables: number): number | null {
@@ -558,14 +557,11 @@ export class BRAccentsSyllabic {
       baseOpacity: number,
   ): number {
     const _CFG = CFG.RIPPLE;
-    const dpr = brDict['DPR'];
     const fullTextWidth = BRAccentsBase.getSegmentWidth(ctx, segment);
     const parts = this.getSyllables(segment);
-    const sprite = segment.sprite;
     const p = BRAccentsBase.clamp01(segment.progress);
     const epicentreIdx = this.parseSyllableParam(segment.param, parts.length);
     let epicentreX = 0;
-    const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     if (epicentreIdx !== null) {
       let accW = 0;
@@ -577,74 +573,11 @@ export class BRAccentsSyllabic {
       epicentreX = accW + (segment.syllableWidths?.[epicentreIdx] ?? ctx.measureText(parts[epicentreIdx]).width) / 2;
     }
 
-    const travelDistance = Math.max(fullTextWidth - epicentreX, _CFG.minTravelDist) + _CFG.travelPad;
-    const waveRadius = p * travelDistance * _CFG.waveSpeedMult;
-    ctx.save();
-
-    if (sprite) {
-      for (let ring = 0; ring < _CFG.ringsCount; ring++) {
-        const ringDelay = ring * _CFG.ringDelayStep;
-        const ringT = BRAccentsBase.clamp01((p - ringDelay) / (1 - ringDelay));
-
-        if (ringT <= 0 || ringT >= 1) {
-          continue;
-        }
-
-        const easeRing = BRAccentsBase.easeOutQuad(ringT);
-        const scaleX = 1 + easeRing * _CFG.ringScaleXBoost * (1 + ring * _CFG.ringReachStep);
-        const scaleY = 1 + easeRing * _CFG.ringScaleYBoost * (1 + ring * _CFG.ringReachStep);
-        const ringAlpha = Math.pow(1 - ringT, _CFG.ringFadePower) * (_CFG.ringMaxAlpha / (1 + ring * _CFG.ringAlphaStep));
-
-        if (ringAlpha > CFG.MIN_OPACITY) {
-          const pivotX = startX + epicentreX;
-          const pivotY = y - CFG.PIVOT_Y_OFFSET * fontScale;
-          ctx.save();
-          ctx.translate(pivotX, pivotY);
-          ctx.scale(scaleX, scaleY);
-          ctx.translate(-pivotX, -pivotY);
-          ctx.globalAlpha = baseOpacity * ringAlpha;
-          ctx.drawImage(sprite.glowCanvas, startX - sprite.padX, y - sprite.baselineY, sprite.width, sprite.height);
-          ctx.restore();
-        }
-      }
-    }
-
-    const chars = Array.from(segment.text);
-    const baseReveal = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.textRevealDur));
-    let cursorX = startX;
-
-    for (let c = 0; c < chars.length; c++) {
-      const ch = chars[c];
-      const chW = segment.charWidths?.[c] ?? ctx.measureText(ch).width;
-      const charCenterRel = (cursorX - startX) + chW / 2;
-      const distForward = charCenterRel - epicentreX;
-      let crestFactor = 0;
-
-      if (distForward >= -_CFG.waveWidth * _CFG.backCrestRatio) {
-        const crestDelta = Math.abs(distForward - waveRadius);
-
-        if (crestDelta < _CFG.waveWidth) {
-          crestFactor = Math.cos((crestDelta / _CFG.waveWidth) * (Math.PI / 2)) * (1 - p * _CFG.crestFadeRatio);
-        }
-      }
-      const liftY = -crestFactor * _CFG.crestLiftY * fontScale;
-      const scale = 1 + crestFactor * _CFG.crestScaleBoost;
-
-      BRAccentsBase.drawStyledText(ctx, cfg, ch, {
-        x: cursorX,
-        y: y + liftY,
-        rgb,
-        alpha: baseOpacity * baseReveal,
-        glowColor: cfg.accentColor,
-        glowBlur: crestFactor * _CFG.crestGlowBlur * dpr,
-        scale,
-        pivotX: cursorX + chW / 2,
-        pivotY: y - CFG.PIVOT_Y_OFFSET * fontScale + liftY,
-      });
-      cursorX += chW;
-    }
-
-    ctx.restore();
+    BRAccentsBase.drawRippleWave(ctx, cfg, segment, Array.from(segment.text), fullTextWidth, startX, y, rgb, baseOpacity, p, {
+      ..._CFG,
+      epicentreX,
+      reverse: false,
+    });
 
     return fullTextWidth;
   }

@@ -22,8 +22,8 @@ export interface BRFocalInstance {
 interface BRFocalPreset {
   offsetX: number;
   offsetY: number;
-  duration: number;
-  swayAmp: number;
+  duration?: number;
+  swayAmp?: number;
   allowFlipX?: boolean;
   allowFlipY?: boolean;
 }
@@ -65,6 +65,7 @@ const CFG = {
     smallStarBlur: 3.5,
     defaultBlur: 5.,
     mobileFlowerScale: 0.7,
+    duration: 1000,
   },
 
   STAR_ANIM: {
@@ -197,15 +198,16 @@ export const SYMBOL_CFG: Record<BRFocalSymbol, Record<BRFocalSize, BRFocalPreset
     big: { offsetX: 3.2, offsetY: -14, duration: 2150, swayAmp: 0 },
   },
   petal: {
-    small: { offsetX: 0, offsetY: 0, duration: 900, swayAmp: 0.15, allowFlipX: true },
-    middle: { offsetX: 0, offsetY: 0, duration: 1100, swayAmp: 0.18, allowFlipX: true },
-    big: { offsetX: 0, offsetY: 0, duration: 1250, swayAmp: 0.14, allowFlipX: true },
+    small: { offsetX: 0, offsetY: 0, allowFlipX: true },
+    middle: { offsetX: 0, offsetY: 0, allowFlipX: true },
+    big: { offsetX: 0, offsetY: 0, allowFlipX: true },
   },
 };
 
 export class BRAccentsFocal {
   private static instanceCounter = 0;
   private static spriteCache = new Map<string, BRFocalSprite>();
+  private static _instances: BRFocalInstance[] = [];
 
   private static readonly SVG_SHAPES: Record<Exclude<BRFocalSymbol, 'tear'>, Record<BRFocalSize, string>> = {
     bloom: {
@@ -302,71 +304,6 @@ export class BRAccentsFocal {
   };
 
   private static isFlower = (symbol: BRFocalSymbol): boolean => symbol === 'bloom' || symbol === 'rose';
-
-  public static preload (color: string = brDict['ACCENT']): void {
-    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal'];
-    const sizes: BRFocalSize[] = ['small', 'middle', 'big'];
-
-    for (const sym of symbols) {
-      for (const sz of sizes) {
-        this.getFocalSprite(sym, sz, color);
-      }
-    }
-  }
-
-  public static createInstance (
-      symbol: BRFocalSymbol,
-      size: BRFocalSize,
-      x: number,
-      y: number,
-      charWidth: number,
-      alignRightEdge: boolean
-  ): BRFocalInstance {
-    const _CFG = CFG.SPAWN;
-    const idx = this.instanceCounter++;
-    const preset = SYMBOL_CFG[symbol][size];
-    const tempoJitter = _CFG.tempoBase + ((idx * _CFG.tempoStepPrime) % _CFG.tempoBuckets) * _CFG.tempoStep;
-
-    return {
-      symbol,
-      size,
-      x,
-      y,
-      charWidth,
-      alignRightEdge,
-      progress: 0,
-      duration: Math.round(preset.duration * tempoJitter),
-      swayPhase: idx * _CFG.swayPhaseStep,
-      baseTilt: _CFG.tiltPattern[idx % _CFG.tiltPattern.length],
-      spinDir: idx % 2 === 0 ? 1 : -1,
-      flipX: preset.allowFlipX && (idx % 2 === 1) ? -1 : 1,
-      flipY: preset.allowFlipY && ((idx >> 1) % 2 === 1) ? -1 : 1,
-      petals: BRAccentsFocal.isFlower(symbol) ? this.createPetals(size) : undefined,
-    };
-  }
-
-  private static createPetals (size: BRFocalSize): BRFocalPetal[] {
-    const _CFG = CFG.PETALS;
-    const count = _CFG.count[size];
-    const petals: BRFocalPetal[] = [];
-
-    for (let i = 0; i < count; i++) {
-      const spread = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
-      const jitter = (Math.random() - 0.5) * 0.35;
-
-      petals.push({
-        vx: (spread + jitter) * _CFG.vxRange,
-        vy: -_CFG.vyUpMin - Math.random() * _CFG.vyRange,
-        rotStart: (Math.random() - 0.5) * Math.PI,
-        rotSpeed: (Math.random() - 0.5) * 2 * _CFG.rotSpeedRange,
-        swayPhase: Math.random() * Math.PI * 2,
-        scale: _CFG.scaleMin + Math.random() * _CFG.scaleRange,
-        delay: Math.random() * _CFG.maxDelay,
-      });
-    }
-
-    return petals;
-  }
 
   private static getAnchorPos (inst: BRFocalInstance, fontScale: number): { cx: number; cy: number } {
     const preset = SYMBOL_CFG[inst.symbol][inst.size];
@@ -646,6 +583,109 @@ export class BRAccentsFocal {
   // ============================================================================
   // ПУБЛИЧНЫЙ API
   // ============================================================================
+  public static get hasActive (): boolean {
+    return this._instances.length > 0;
+  }
+
+  public static reset (cfg: BREngineConfig, prerender: boolean = true): void {
+    this._instances = [];
+
+    if (prerender) {
+      this.preload(cfg.accentColor);
+    }
+  }
+
+  public static trigger (
+      symbol: BRFocalSymbol,
+      size: BRFocalSize,
+      x: number,
+      y: number,
+      charWidth: number,
+      alignRightEdge: boolean
+  ): void {
+    this._instances.push(this.createInstance(symbol, size, x, y, charWidth, alignRightEdge));
+  }
+
+  public static updateAndDraw (ctx: BRContext, cfg: BREngineConfig, dt: number): void {
+    if (this._instances.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    this._instances = this._instances.filter(inst => {
+      if (dt > 0) {
+        inst.progress = Math.min(1, inst.progress + dt / inst.duration);
+      }
+      this.draw(ctx, cfg, inst);
+      return inst.progress < 1;
+    });
+    ctx.restore();
+  }
+
+  public static preload (color: string = brDict['ACCENT']): void {
+    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal'];
+    const sizes: BRFocalSize[] = ['small', 'middle', 'big'];
+
+    for (const sym of symbols) {
+      for (const sz of sizes) {
+        this.getFocalSprite(sym, sz, color);
+      }
+    }
+  }
+
+  public static createInstance (
+      symbol: BRFocalSymbol,
+      size: BRFocalSize,
+      x: number,
+      y: number,
+      charWidth: number,
+      alignRightEdge: boolean
+  ): BRFocalInstance {
+    const _CFG = CFG.SPAWN;
+    const idx = this.instanceCounter++;
+    const preset = SYMBOL_CFG[symbol][size];
+    const tempoJitter = _CFG.tempoBase + ((idx * _CFG.tempoStepPrime) % _CFG.tempoBuckets) * _CFG.tempoStep;
+
+    return {
+      symbol,
+      size,
+      x,
+      y,
+      charWidth,
+      alignRightEdge,
+      progress: 0,
+      duration: Math.round((preset.duration ?? CFG.SPRITE.duration) * tempoJitter),
+      swayPhase: idx * _CFG.swayPhaseStep,
+      baseTilt: _CFG.tiltPattern[idx % _CFG.tiltPattern.length],
+      spinDir: idx % 2 === 0 ? 1 : -1,
+      flipX: preset.allowFlipX && (idx % 2 === 1) ? -1 : 1,
+      flipY: preset.allowFlipY && ((idx >> 1) % 2 === 1) ? -1 : 1,
+      petals: BRAccentsFocal.isFlower(symbol) ? this.createPetals(size) : undefined,
+    };
+  }
+
+  private static createPetals (size: BRFocalSize): BRFocalPetal[] {
+    const _CFG = CFG.PETALS;
+    const count = _CFG.count[size];
+    const petals: BRFocalPetal[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const spread = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
+      const jitter = (Math.random() - 0.5) * 0.35;
+
+      petals.push({
+        vx: (spread + jitter) * _CFG.vxRange,
+        vy: -_CFG.vyUpMin - Math.random() * _CFG.vyRange,
+        rotStart: (Math.random() - 0.5) * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 2 * _CFG.rotSpeedRange,
+        swayPhase: Math.random() * Math.PI * 2,
+        scale: _CFG.scaleMin + Math.random() * _CFG.scaleRange,
+        delay: Math.random() * _CFG.maxDelay,
+      });
+    }
+
+    return petals;
+  }
 
   public static draw (ctx: BRContext, cfg: BREngineConfig, inst: BRFocalInstance): void {
     if (inst.symbol === 'tear') {
@@ -680,7 +720,7 @@ export class BRAccentsFocal {
 
       alpha = Math.min(1, p * _CFG.fadeInSpeed) * fadeOut;
       scale = openEase * (1 - _CFG.witherShrink * (1 - fadeOut));
-      angle = tiltBase + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * preset.swayAmp * openEase;
+      angle = tiltBase + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * (preset.swayAmp ?? 0) * openEase * openEase;
     }
 
     if (alpha > CFG.MIN_ALPHA && scale > CFG.MIN_SCALE) {

@@ -25,6 +25,8 @@ export interface BRDictionary {
   readonly BASE_FONT_SIZE: number;
   readonly BASE_FONT_WEIGHT: number;
   readonly BASE_LETTER_SPACING: number;
+  readonly BASE_LINE_HEIGHT: number;
+  readonly PAUSE_OVERLAY_DELAY: number;
 
   // Коэффициенты рендерера
   readonly SCROLL_EASING: number;
@@ -99,6 +101,19 @@ export interface BRDictionary {
   readonly SYLLABIC_PAD_DURATION: number;
   readonly SYLLABIC_RATIO: number;
   readonly SLOW_PRE_PAUSE: number;
+  readonly SCATTER_MIN_DURATION: number;
+  readonly SCATTER_PAD_DURATION: number;
+  readonly SHATTER_MIN_DURATION: number;
+  readonly SHATTER_PAD_DURATION: number;
+  readonly WASH_MIN_DURATION: number;
+  readonly WASH_PAD_DURATION: number;
+  readonly ERASE_MIN_DURATION: number;
+  readonly ERASE_PAD_DURATION: number;
+  readonly CRUMBLE_MIN_DURATION: number;
+  readonly CRUMBLE_PAD_DURATION: number;
+  readonly BURN_MIN_DURATION: number;
+  readonly BURN_PAD_DURATION: number;
+
 
   // ID's в HTML
   readonly ID_ENGINE: string;
@@ -171,7 +186,9 @@ const entries = {
   BASE_FONT: '"Source Code Pro", "Courier New", monospace',
   BASE_FONT_SIZE: 24,
   BASE_FONT_WEIGHT: 400,
-  BASE_LETTER_SPACING: 0,
+  BASE_LETTER_SPACING: 0.03,
+  BASE_LINE_HEIGHT: 60,
+  PAUSE_OVERLAY_DELAY: 350,
 
   // Коэффициенты рендерера
   SCROLL_EASING: 0.035,
@@ -246,6 +263,18 @@ const entries = {
   SYLLABIC_PAD_DURATION: 350,
   SYLLABIC_RATIO: 4,
   SLOW_PRE_PAUSE: 150,
+  SCATTER_MIN_DURATION: 950,
+  SCATTER_PAD_DURATION: 220,
+  SHATTER_MIN_DURATION: 1050,
+  SHATTER_PAD_DURATION: 240,
+  WASH_MIN_DURATION: 950,
+  WASH_PAD_DURATION: 220,
+  ERASE_MIN_DURATION: 950,
+  ERASE_PAD_DURATION: 200,
+  CRUMBLE_MIN_DURATION: 1100,
+  CRUMBLE_PAD_DURATION: 240,
+  BURN_MIN_DURATION: 1150,
+  BURN_PAD_DURATION: 450,
 
   // ID's в HTML
   ID_ENGINE: 'engine',

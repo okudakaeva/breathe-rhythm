@@ -111,7 +111,7 @@ export class UIApp extends HTMLElement {
       const isInstant = isPaused && (detail?.reason === 'resize' || detail?.reason === 'hidden');
 
       _overlay.toggleAttribute('instant', isInstant);
-      _overlay.delay = isInstant ? 0 : 350;
+      _overlay.delay = isInstant ? 0 : brDict['PAUSE_OVERLAY_DELAY'];
 
       return isPaused;
     };

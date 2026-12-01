@@ -1,5 +1,5 @@
-import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from './types.ts';
-import { BRAccentsBase, BREffects, BRRenderSegment } from './effects/br_effects.ts';
+import { BRContext, BRCtxMetrics, BREffectType, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from './types.ts';
+import { BREffects, BRRenderSegment } from './effects/br_effects.ts';
 import { brDict } from './br_dictionary.ts';
 import { BRUtils } from './br_utils';
 
@@ -158,7 +158,8 @@ export class BRRenderer {
       const seg = line.segments[s];
       const isLastSegment = s === line.segments.length - 1;
 
-      if (seg.progress < 1) {
+      if (seg.progress < 1 || seg.type === BREffectType.destroy) {
+        seg.fadeFactor = line.fadeFactor;
         cursorX += BREffects.drawSegment(this.ctx, this.engineConfig, seg, cursorX, y, rgb, opacity);
       } else if (!seg.tag && isLastSegment && line.isTyping && !this.isFinished) {
         this.drawActiveWord(seg.text, cursorX, y, rgb, opacity);
@@ -196,16 +197,25 @@ export class BRRenderer {
     return BREffects.hasParticles;
   }
 
+  private hasSegmentActivity (seg: BRRenderSegment, now: number): boolean {
+    const isRunning = seg.progress < 1;
+    const isSettling = seg.finishedAt !== undefined && now - seg.finishedAt < brDict['SETTLE_DURATION'];
+
+    return isRunning || isSettling;
+  }
+
   public get hasActiveFading (): boolean {
     const now = performance.now();
 
-    return this.lines.some((line, i) =>
-        (this.isFinished && line.fadeFactor < brDict['FINISHED_LINE_FADE']) ||
-        (!this.isFinished && i !== this.activeLineIdx && line.fadeFactor > 0) ||
-        line.segments.some(
-            seg => seg.progress < 1 || (seg.finishedAt !== undefined && now - seg.finishedAt < brDict['SETTLE_DURATION'])
-        )
-    );
+    return this.lines.some((line, i) => {
+      const isFinishingIn = this.isFinished && line.fadeFactor < brDict['FINISHED_LINE_FADE'];
+      const isArchivingOut = !this.isFinished && i !== this.activeLineIdx && line.fadeFactor > 0;
+      const hasSegmentWork = line.segments.some(
+          seg => this.hasSegmentActivity(seg, now) || (seg.type === BREffectType.destroy && line.fadeFactor > 0)
+      );
+
+      return isFinishingIn || isArchivingOut || hasSegmentWork;
+    });
   }
 
   public get hasActiveScroll (): boolean {
@@ -218,7 +228,7 @@ export class BRRenderer {
       const y = this.metrics.initialY + (this.activeLineIdx * this.metrics.lineHeight) - this.currentScrollY + 15;
       const spreadX = Math.min(brDict['FLASH_MIN_SPREAD'], this.logicalWidth - this.metrics.paddingX * 2);
 
-      BREffects.triggerFlash(this.ctx,this.engineConfig, x, y, spreadX, brDict['FLASH_COUNT']);
+      BREffects.triggerFlash(this.ctx, this.engineConfig, x, y, spreadX, brDict['FLASH_COUNT']);
     }
   }
 
@@ -247,6 +257,46 @@ export class BRRenderer {
     BREffects.triggerFocal(symbol, size, charX, lineY, charWidth, alignRightEdge);
   }
 
+  public triggerDestroy (lineIndex: number, tag: string, targetText: string, duration: number): void {
+    const line = this.lines[lineIndex];
+    if (!line || targetText.length === 0) {
+      return;
+    }
+
+    let remaining = targetText.length;
+    let firstCutIdx = line.segments.length;
+
+    while (remaining > 0 && firstCutIdx > 0) {
+      firstCutIdx--;
+      const seg = line.segments[firstCutIdx];
+
+      if (seg.text.length <= remaining) {
+        remaining -= seg.text.length;
+      } else {
+        const keepLen = seg.text.length - remaining;
+        const headText = seg.text.slice(0, keepLen);
+        const tailText = seg.text.slice(keepLen);
+        seg.text = headText;
+        seg.totalWidth = undefined;
+        line.segments.splice(firstCutIdx + 1, 0, {
+          text: tailText,
+          progress: 1,
+          duration: 0,
+        });
+        firstCutIdx++;
+        remaining = 0;
+      }
+    }
+    const destroySeg = BREffects.createSegment(
+        this.ctx,
+        this.engineConfig,
+        this.metrics,
+        tag,
+        targetText,
+        duration
+    );
+    line.segments.splice(firstCutIdx, line.segments.length - firstCutIdx, destroySeg);
+  }
   public drawFrame (): void {
     const now = performance.now();
     const dt = this.isRunning ? Math.min(now - this.lastDrawTime, 100) : 0;
@@ -342,15 +392,7 @@ export class BRRenderer {
         seg.totalWidth = undefined;
         seg.charWidths = undefined;
         seg.syllableWidths = undefined;
-        if (seg.sprite && seg.progress < 1) {
-          BRAccentsBase.disposeTextSprite(seg.sprite);
-          seg.sprite = BRAccentsBase.createTextSprite(
-              this.ctx,
-              this.engineConfig,
-              this.metrics,
-              seg.text,
-          );
-        }
+        BREffects.rebuildSegmentSprite(this.ctx, this.engineConfig, this.metrics, seg);
       });
     });
   }
@@ -405,6 +447,10 @@ export class BRRenderer {
 
     line.isTyping = false;
     line.segments.forEach(seg => {
+      if (seg.type === BREffectType.destroy) {
+        return;
+      }
+
       if (seg.progress < 1) {
         seg.finishedAt = performance.now();
       }
@@ -429,7 +475,7 @@ export class BRRenderer {
     BREffects.reset(this.engineConfig, !destroy);
 
     this.lines.forEach(line => {
-      line.segments.forEach(seg => BREffects.disposeSegment(seg));
+      line.segments.forEach(seg => BREffects.disposeSegment(seg, true));
       line.segments.length = 0;
     });
   }

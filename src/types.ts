@@ -1,5 +1,25 @@
-export type BRTokenType = 'char' | 'hellip' | 'dash' | 'pause' | 'effect' | 'ending' | 'separators' | 'colon' | 'tag' | 'focal';
-export type BREffectType = 'syllabic' | 'mask' | 'particles' | 'simple' | 'focal';
+export enum BRTokenType {
+  char = 'char',
+  hellip = 'hellip',
+  dash = 'dash',
+  pause = 'pause',
+  effect = 'effect',
+  ending = 'ending',
+  separators = 'separators',
+  colon = 'colon',
+  tag = 'tag',
+  focal = 'focal',
+  destroy = 'destroy',
+}
+export enum BREffectType {
+  syllabic = 'syllabic',
+  mask = 'mask',
+  particles = 'particles',
+  simple = 'simple',
+  focal = 'focal',
+  destroy = 'destroy',
+}
+export type BRDestroyMode = 'scatter' | 'shatter' | 'wash' | 'erase' | 'crumble' | 'burn';
 export type BRFocalSymbol = 'bloom' | 'tear' | 'star' | 'rose' | 'petal';
 export type BRFocalSize = 'big' | 'middle' | 'small';
 export type BRColor = string;

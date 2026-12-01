@@ -7,7 +7,6 @@ import { brDict } from '../br_dictionary';
 export type BRParticleEffectMode = 'wind' | 'embers' | 'snow' | 'sparks' | 'dandelion';
 
 const CFG = {
-  DOT_BLUR: 14,
   MIN_ALPHA: 0.005,
 
   FLASH: {
@@ -193,22 +192,17 @@ export class BRAccentsParticle {
       centerY: number,
       spreadX: number,
       count: number = 0,
-  ): BRParticle[] {
+  ): void {
     const _CFG = CFG.FLASH;
-    const created: BRParticle[] = [];
 
     for (let i = 0; i < count; i++) {
-      created.push(
-          new BRParticle(
-              centerX + (Math.random() - 0.5) * spreadX,
-              centerY + (Math.random() - 0.5) * _CFG.ySpread,
-              cfg.accentColor,
-              ctx
-          )
+      BRParticle.spawn(
+          centerX + (Math.random() - 0.5) * spreadX,
+          centerY + (Math.random() - 0.5) * _CFG.ySpread,
+          cfg.accentColor,
+          ctx
       );
     }
-
-    return created;
   }
 
   public static createWindGusts (
@@ -373,36 +367,12 @@ export class BRAccentsParticle {
     const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     if (segment.gusts && segment.gusts.length > 0) {
-      ctx.save();
-      ctx.fillStyle = cfg.accentColor;
-
-      for (let i = 0; i < segment.gusts.length; i++) {
-        const g = segment.gusts[i];
-        const localT = ((segment.progress - g.delayRatio) * g.speedMulti) / _CFG.gustTravelWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
-        const ease = 1 - Math.pow(1 - localT, _CFG.gustEasePower);
-        const curX = startX + g.startX + (g.endX - g.startX) * ease;
-        const curY = y + g.baseY + Math.sin(localT * g.waveFreq + g.phase) * g.waveAmp;
-
-        ctx.globalAlpha = baseOpacity * g.alphaMax * Math.sin(localT * Math.PI);
-        ctx.beginPath();
-        ctx.ellipse(
-            curX,
-            curY,
-            g.size * _CFG.gustRadiusXRatio,
-            g.size * _CFG.gustRadiusYRatio,
-            0,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
-      }
-
-      ctx.restore();
+      BRAccentsBase.drawWindGusts(ctx, cfg, segment.gusts, startX, y, baseOpacity, segment.progress, {
+        travelWindow: _CFG.gustTravelWindow,
+        easePower: _CFG.gustEasePower,
+        radiusXRatio: _CFG.gustRadiusXRatio,
+        radiusYRatio: _CFG.gustRadiusYRatio,
+      });
     }
 
     let cursorX = startX;

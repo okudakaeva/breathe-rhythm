@@ -1,8 +1,8 @@
 import { BRContext, BREngineConfig, BRRGB } from '../types.ts';
 import { BRAccentsBase, BRRenderSegment, BRTextSprite } from './br_accents_base.ts';
-import { BRTags } from '../br_tags.ts';
 import { brDict } from '../br_dictionary';
 import { BRUtils } from '../br_utils';
+import { BRCaesura } from '../br_caesura.ts';
 
 const CFG = {
   MIN_ALPHA: 0.005,
@@ -302,7 +302,7 @@ export class BRAccentsSimple {
 
     ctx.save();
 
-    const syllablesCount = segment.syllables?.length ?? BRTags.splitIntoSyllables(segment.text).length;
+    const syllablesCount = segment.syllables?.length ?? BRCaesura.splitIntoSyllables(segment.text).length;
     const trailCount = Math.min(_CFG.maxTrails, Math.max(_CFG.minTrails, syllablesCount));
     const converge = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01((p - _CFG.convergeStart) / _CFG.convergeDur));
     const trailDamping = 1 - converge;

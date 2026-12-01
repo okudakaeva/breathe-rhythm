@@ -123,7 +123,6 @@ export class BRCaesura {
       return [{ charIndex: fallbackIdx, alignRightEdge: true, size: spec.size }];
     }
 
-    // Случай 1: в теге ровно одно слово (даже короткое — автор сам так завернул)
     if (words.length === 1) {
       const w = words[0];
       if (spec.countOrIndex !== undefined) {
@@ -142,11 +141,9 @@ export class BRCaesura {
       }];
     }
 
-    // Случай 2: фраза из нескольких слов — фильтруем предлоги/короткие слова <= 3 символов
     const significant = words.filter(w => !w.isClitic);
     const pool = significant.length > 0 ? significant : [words[words.length - 1]];
 
-    // Ранжируем слова по силе цезуры: конец фразы -> слова перед знаком препинания -> остальные знаменательные
     const ranked = [...pool].sort((a, b) => {
       const scoreA = (a === pool[pool.length - 1] ? 4 : 0) + (a.hasPunctuationAfter ? 2 : 0);
       const scoreB = (b === pool[pool.length - 1] ? 4 : 0) + (b.hasPunctuationAfter ? 2 : 0);
@@ -159,7 +156,6 @@ export class BRCaesura {
     const placements: BRFocalPlacement[] = [];
     const usedIndices = new Set<number>();
 
-    // Приоритет 1: ставим символы в конце знаменательных слов у цезур
     for (const w of ranked) {
       if (placements.length >= desiredCount) {
         break;
@@ -174,7 +170,6 @@ export class BRCaesura {
       }
     }
 
-    // Приоритет 2: если автор попросил больше символов, чем знаменательных слов — ставим над серединами длинных слов
     if (placements.length < desiredCount) {
       const sortedByLength = [...pool].sort((a, b) => b.word.length - a.word.length);
       for (const w of sortedByLength) {
@@ -196,4 +191,40 @@ export class BRCaesura {
     return placements.sort((a, b) => a.charIndex - b.charIndex);
   }
 
+  public static splitIntoSyllables (text: string): string[] {
+    const vowelRegex = /[аеёиоуыэюяaeiouy]/i;
+    const chunks = text.match(/(\S+\s*|\s+)/g) ?? [text];
+    const parts: string[] = [];
+
+    for (const chunk of chunks) {
+      const chars = Array.from(chunk);
+      const vowelIndices: number[] = [];
+
+      for (let i = 0; i < chars.length; i++) {
+        if (vowelRegex.test(chars[i])) {
+          vowelIndices.push(i);
+        }
+      }
+
+      if (vowelIndices.length <= 1) {
+        parts.push(chunk);
+        continue;
+      }
+
+      let start = 0;
+      for (let v = 0; v < vowelIndices.length - 1; v++) {
+        const curVowel = vowelIndices[v];
+        const nextVowel = vowelIndices[v + 1];
+        const consonantsBetween = nextVowel - curVowel - 1;
+        const splitAt = consonantsBetween > 1 ? curVowel + 2 : curVowel + 1;
+
+        parts.push(chars.slice(start, splitAt).join(''));
+        start = splitAt;
+      }
+
+      parts.push(chars.slice(start).join(''));
+    }
+
+    return parts.filter(p => p.length > 0);
+  }
 }
