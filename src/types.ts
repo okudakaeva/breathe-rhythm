@@ -20,7 +20,7 @@ export enum BREffectType {
   destroy = 'destroy',
 }
 export type BRDestroyMode = 'scatter' | 'shatter' | 'wash' | 'erase' | 'crumble' | 'burn';
-export type BRFocalSymbol = 'bloom' | 'tear' | 'star' | 'rose' | 'petal';
+export type BRFocalSymbol = 'bloom' | 'rose' | 'star' | 'tear' | 'petal' | 'heart';
 export type BRFocalSize = 'big' | 'middle' | 'small';
 export type BRColor = string;
 export type BRContext = CanvasRenderingContext2D;

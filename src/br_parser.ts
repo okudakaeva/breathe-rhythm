@@ -301,7 +301,7 @@ export class BRParser {
           const param = rawParam?.trim();
           const isSlow = tagName === 'slow';
           const isTempo = tagName === 'fast' || isSlow;
-          const isFocal = tagName === 'focal' || BRCaesura.isFocalSymbol(tagName);
+          const isFocal = tagName === 'focal' || BRTags.isFocalTag(tagName);
           const isDestroy = BRTags.isDestroyTag(tagName);
 
           if (isTempo) {

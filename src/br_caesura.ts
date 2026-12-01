@@ -17,7 +17,6 @@ const CLITICS = new Set([
 ]);
 
 export class BRCaesura {
-  private static readonly _symbols = ['tear', 'star', 'rose', 'bloom'] as const satisfies readonly BRFocalSymbol[];
   private static stepDownSize (base: BRFocalSize, rank: number): BRFocalSize {
     if (rank === 0) {
       return base;
@@ -36,10 +35,6 @@ export class BRCaesura {
   // ПУБЛИЧНЫЙ API
   // ============================================================================
 
-  public static isFocalSymbol (symbol: string): symbol is BRFocalSymbol {
-    return (BRCaesura._symbols as readonly string[]).includes(symbol);
-  }
-
   public static parseFocalSpec (tagName: string, param?: string): BRFocalSpec {
     let symbol: BRFocalSymbol = 'bloom';
     let rest = param?.trim() ?? '';
@@ -47,12 +42,14 @@ export class BRCaesura {
     if (tagName === 'focal') {
       const semiIdx = rest.indexOf(';');
       const rawSym = (semiIdx !== -1 ? rest.slice(0, semiIdx) : rest).trim().toLowerCase();
-      if (BRCaesura.isFocalSymbol(rawSym)) {
-        symbol = rawSym;
+
+      if (rawSym.length > 0) {
+        symbol = rawSym as BRFocalSymbol;
       }
+
       rest = semiIdx !== -1 ? rest.slice(semiIdx + 1).trim() : '';
-    } else if (BRCaesura.isFocalSymbol(tagName)) {
-      symbol = tagName;
+    } else {
+      symbol = tagName as BRFocalSymbol;
     }
 
     let size: BRFocalSize = 'middle';
@@ -60,12 +57,15 @@ export class BRCaesura {
 
     if (rest.length > 0) {
       const parts = rest.split(',').map(p => p.trim()).filter(Boolean);
+
       for (const part of parts) {
         const lower = part.toLowerCase();
+
         if (lower === 'big' || lower === 'middle' || lower === 'small') {
           size = lower;
         } else {
           const num = parseInt(part, 10);
+
           if (Number.isFinite(num) && num > 0) {
             countOrIndex = num;
           }

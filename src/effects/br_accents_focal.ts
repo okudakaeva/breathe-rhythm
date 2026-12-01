@@ -172,6 +172,20 @@ const CFG = {
     fadeInSpeed: 5,
     maxDelay: 0.08,
   },
+
+  HEART_ANIM: {
+    openEnd: 0.25,
+    fadeStart: 0.72,
+    fadeDur: 0.28,
+    fadeInSpeed: 4.5,
+    shrinkEndScale: 0.25,
+    tiltScale: 0.4,
+    swayFreq: 2,
+    halos: [
+      { start: 0.22, dur: 0.34, expand: 0.55, peak: 0.65 },
+      { start: 0.44, dur: 0.34, expand: 1.1, peak: 0.42 },
+    ] as const,
+  },
 } as const;
 
 const SPRITE_SIZE = CFG.SVG_VIEWBOX_SIZE + CFG.SPRITE_GLOW_PAD;
@@ -201,6 +215,11 @@ export const SYMBOL_CFG: Record<BRFocalSymbol, Record<BRFocalSize, BRFocalPreset
     small: { offsetX: 0, offsetY: 0, allowFlipX: true },
     middle: { offsetX: 0, offsetY: 0, allowFlipX: true },
     big: { offsetX: 0, offsetY: 0, allowFlipX: true },
+  },
+  heart: {
+    small: { offsetX: 1.2, offsetY: -16, duration: 1350, swayAmp: 0.04, allowFlipX: true },
+    middle: { offsetX: 2.0, offsetY: -18, duration: 1650, swayAmp: 0.03, allowFlipX: true },
+    big: { offsetX: 2.8, offsetY: -20, duration: 1950, swayAmp: 0.02, allowFlipX: true },
   },
 };
 
@@ -299,6 +318,17 @@ export class BRAccentsFocal {
       </svg>`,
       big: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="none" stroke="{{COLOR}}" stroke-width="1" stroke-linecap="round">
         <path d="M0 4 C-3.8 0.5 -4.2 -4.5 -1.8 -7 L0 -8.5 L1.8 -7 C4.2 -4.5 3.8 0.5 0 4 Z" fill="{{COLOR}}" fill-opacity="0.2"/>
+      </svg>`,
+    },
+    heart: {
+      small: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 3.0 C-2.1 1.2 -3.6 -0.3 -3.6 -1.9 C-3.6 -3.2 -2.5 -4.1 -1.3 -4.1 C-0.6 -4.1 -0.1 -3.7 0 -3.2 C0.1 -3.7 0.6 -4.1 1.3 -4.1 C2.5 -4.1 3.6 -3.2 3.6 -1.9 C3.6 -0.3 2.1 1.2 0 3.0 Z" fill="{{COLOR}}" fill-opacity="0.28" stroke="{{COLOR}}" stroke-width="0.85" stroke-linejoin="round"/>
+      </svg>`,
+      middle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 4.3 C-3.2 1.7 -5.2 -0.4 -5.2 -2.7 C-5.2 -4.5 -3.7 -5.9 -1.9 -5.9 C-0.9 -5.9 -0.2 -5.3 0 -4.5 C0.2 -5.3 0.9 -5.9 1.9 -5.9 C3.7 -5.9 5.2 -4.5 5.2 -2.7 C5.2 -0.4 3.2 1.7 0 4.3 Z" fill="{{COLOR}}" fill-opacity="0.24" stroke="{{COLOR}}" stroke-width="0.85" stroke-linejoin="round"/>
+      </svg>`,
+      big: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+        <path d="M0 6.0 C-4.4 2.4 -7.2 -0.5 -7.2 -3.7 C-7.2 -6.3 -5.1 -8.1 -2.7 -8.1 C-1.2 -8.1 -0.3 -7.3 0 -6.3 C0.3 -7.3 1.2 -8.1 2.7 -8.1 C5.1 -8.1 7.2 -6.3 7.2 -3.7 C7.2 -0.5 4.4 2.4 0 6.0 Z" fill="{{COLOR}}" fill-opacity="0.2" stroke="{{COLOR}}" stroke-width="0.9" stroke-linejoin="round"/>
       </svg>`,
     },
   };
@@ -580,6 +610,29 @@ export class BRAccentsFocal {
     ctx.restore();
   }
 
+  private static drawSprite (
+      ctx: BRContext,
+      sprite: BRFocalSprite,
+      cx: number,
+      cy: number,
+      angle: number,
+      scaleX: number,
+      scaleY: number,
+      alpha: number
+  ): void {
+    if (alpha <= CFG.MIN_ALPHA || Math.abs(scaleX) <= CFG.MIN_SCALE) {
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scaleX, scaleY);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
+    ctx.restore();
+  }
+
   // ============================================================================
   // ПУБЛИЧНЫЙ API
   // ============================================================================
@@ -623,7 +676,7 @@ export class BRAccentsFocal {
   }
 
   public static preload (color: string = brDict['ACCENT']): void {
-    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal'];
+    const symbols: Array<Exclude<BRFocalSymbol, 'tear'>> = ['bloom', 'rose', 'star', 'petal', 'heart'];
     const sizes: BRFocalSize[] = ['small', 'middle', 'big'];
 
     for (const sym of symbols) {
@@ -712,6 +765,15 @@ export class BRAccentsFocal {
       alpha = pulse;
       scale = (_CFG.scaleMin + _CFG.scaleGrow * BRAccentsBase.easeOutCubic(Math.min(1, p * _CFG.growSpeed))) * twinkle;
       angle = inst.baseTilt + p * _CFG.spinSpeed * inst.spinDir;
+    } else if (inst.symbol === 'heart') {
+      const _CFG = CFG.HEART_ANIM;
+      const openEase = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.openEnd));
+      const closeT = BRAccentsBase.clamp01((p - _CFG.fadeStart) / _CFG.fadeDur);
+      const fadeOut = 1 - BRAccentsBase.easeOutQuad(closeT);
+
+      alpha = Math.min(1, p * _CFG.fadeInSpeed) * fadeOut;
+      scale = openEase * (1 - (1 - _CFG.shrinkEndScale) * BRAccentsBase.easeOutQuad(closeT));
+      angle = inst.baseTilt * _CFG.tiltScale + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * (preset.swayAmp ?? 0) * openEase;
     } else {
       const _CFG = CFG.FLOWER_ANIM;
       const openEase = BRAccentsBase.easeOutCubic(BRAccentsBase.clamp01(p / _CFG.openEnd));
@@ -723,20 +785,29 @@ export class BRAccentsFocal {
       angle = tiltBase + Math.sin(p * Math.PI * _CFG.swayFreq + inst.swayPhase) * (preset.swayAmp ?? 0) * openEase * openEase;
     }
 
-    if (alpha > CFG.MIN_ALPHA && scale > CFG.MIN_SCALE) {
-      const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
+    const sprite = this.getFocalSprite(inst.symbol, inst.size, cfg.accentColor);
+    const baseScaleX = sizeMult * inst.flipX;
+    const baseScaleY = sizeMult * inst.flipY;
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
-      ctx.scale(scale * sizeMult * inst.flipX, scale * sizeMult * inst.flipY);
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(sprite.canvas, -sprite.size * 0.5, -sprite.size * 0.5, sprite.size, sprite.size);
-      ctx.restore();
-    }
+    this.drawSprite(ctx, sprite, cx, cy, angle, scale * baseScaleX, scale * baseScaleY, alpha);
 
     if (isFlower) {
       this.drawPetal(ctx, cfg.accentColor, inst, cx, cy, sizeMult);
+    }
+
+    if (inst.symbol === 'heart') {
+      for (const halo of CFG.HEART_ANIM.halos) {
+        const ht = BRAccentsBase.clamp01((p - halo.start) / halo.dur);
+
+        if (ht <= 0 || ht >= 1) {
+          continue;
+        }
+
+        const haloScale = 1 + BRAccentsBase.easeOutQuad(ht) * halo.expand;
+        const haloAlpha = Math.sin(ht * Math.PI) * halo.peak;
+
+        this.drawSprite(ctx, sprite, cx, cy, angle, haloScale * baseScaleX, haloScale * baseScaleY, haloAlpha);
+      }
     }
   }
 }
