@@ -1,5 +1,6 @@
-import { BREffectType, BRParserConfig } from './types.ts';
+import { BR_DESTROY_TAGS, BR_FOCAL_TAGS, BRDestroyMode, BREffectType, BRParserConfig } from './types.ts';
 import { brDict } from './br_dictionary.ts';
+import { BRCaesura } from './br_caesura.ts';
 
 export interface BRTagMeta {
   type: BREffectType;
@@ -7,95 +8,233 @@ export interface BRTagMeta {
 }
 
 export class BRTags {
+  private static readonly destroyTags = BR_DESTROY_TAGS;
+  private static readonly focalSymbols = BR_FOCAL_TAGS;
+
+  public static isFocalTag (tag: string): boolean {
+    return tag === 'focal' || (this.focalSymbols as readonly string[]).includes(tag);
+  }
+
+  public static isDestroyTag (tag: string): tag is BRDestroyMode {
+    return (this.destroyTags as readonly string[]).includes(tag);
+  }
+
   private static readonly registry: Record<string, BRTagMeta> = {
     fireflies: {
-      type: 'mask',
-      calcDuration: (text, cfg) => BRTags.calcMaskDuration(text, cfg, brDict['FIREFLIES_MIN_DURATION'], brDict['FIREFLIES_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['FIREFLIES_MIN_DURATION'],
+          brDict['FIREFLIES_PAD_DURATION']
+      ),
     },
     sand: {
-      type: 'mask',
-      calcDuration: (text, cfg) => BRTags.calcMaskDuration(text, cfg, brDict['SAND_MIN_DURATION'], brDict['SAND_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['SAND_MIN_DURATION'],
+          brDict['SAND_PAD_DURATION']
+      ),
     },
     glitter: {
-      type: 'mask',
-      calcDuration: (text, cfg) => Math.max(brDict['GLITTER_MIN_DURATION'], text.length * cfg.char + brDict['GLITTER_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['GLITTER_MIN_DURATION'],
+          text.length * cfg.char + brDict['GLITTER_PAD_DURATION']
+      ),
     },
     breeze: {
-      type: 'mask',
-      calcDuration: (text, cfg) => BRTags.calcMaskDuration(text, cfg, brDict['BREEZE_MIN_DURATION'], brDict['BREEZE_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['BREEZE_MIN_DURATION'],
+          brDict['BREEZE_PAD_DURATION']
+      ),
     },
     frost: {
-      type: 'mask',
-      calcDuration: (text, cfg) => BRTags.calcMaskDuration(text, cfg, brDict['FROST_MIN_DURATION'], brDict['FROST_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['FROST_MIN_DURATION'],
+          brDict['FROST_PAD_DURATION']
+      ),
     },
     constellation: {
-      type: 'mask',
-      calcDuration: (text, cfg) => Math.max(brDict['CONSTELLATION_MIN_DURATION'], text.length * cfg.char + brDict['CONSTELLATION_PAD_DURATION']),
+      type: BREffectType.mask,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['CONSTELLATION_MIN_DURATION'],
+          text.length * cfg.char + brDict['CONSTELLATION_PAD_DURATION']
+      ),
     },
     wind: {
-      type: 'particles',
-      calcDuration: (text, cfg) => Math.max(brDict['WIND_MIN_DURATION'], text.length * cfg.char + brDict['WIND_PAD_DURATION']),
+      type: BREffectType.particles,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['WIND_MIN_DURATION'],
+          text.length * cfg.char + brDict['WIND_PAD_DURATION']
+      ),
     },
     embers: {
-      type: 'particles',
-      calcDuration: (text, cfg) => Math.max(brDict['EMBERS_MIN_DURATION'], text.length * cfg.char + brDict['EMBERS_PAD_DURATION']),
+      type: BREffectType.particles,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['EMBERS_MIN_DURATION'],
+          text.length * cfg.char + brDict['EMBERS_PAD_DURATION']
+      ),
     },
     snow: {
-      type: 'particles',
-      calcDuration: (text, cfg) => Math.max(brDict['SNOW_MIN_DURATION'], text.length * cfg.char + brDict['SNOW_PAD_DURATION']),
+      type: BREffectType.particles,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['SNOW_MIN_DURATION'],
+          text.length * cfg.char + brDict['SNOW_PAD_DURATION']
+      ),
     },
     sparks: {
-      type: 'particles',
-      calcDuration: (text, cfg) => Math.max(brDict['SPARKS_MIN_DURATION'], text.length * cfg.char + brDict['SPARKS_PAD_DURATION']),
+      type: BREffectType.particles,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['SPARKS_MIN_DURATION'],
+          text.length * cfg.char + brDict['SPARKS_PAD_DURATION']
+      ),
     },
     dandelion: {
-      type: 'particles',
-      calcDuration: (text, cfg) => Math.max(brDict['DANDELION_MIN_DURATION'], text.length * cfg.char + brDict['DANDELION_PAD_DURATION']),
+      type: BREffectType.particles,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['DANDELION_MIN_DURATION'],
+          text.length * cfg.char + brDict['DANDELION_PAD_DURATION']
+      ),
     },
     water: {
-      type: 'simple',
-      calcDuration: (text, cfg) => Math.max(brDict['WATER_MIN_DURATION'], text.length * cfg.char + brDict['WATER_PAD_DURATION']),
+      type: BREffectType.simple,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['WATER_MIN_DURATION'],
+          text.length * cfg.char + brDict['WATER_PAD_DURATION']
+      ),
     },
     echo: {
-      type: 'simple',
-      calcDuration: (text, cfg) => Math.max(brDict['ECHO_MIN_DURATION'], text.length * cfg.char + brDict['ECHO_PAD_DURATION']),
+      type: BREffectType.simple,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['ECHO_MIN_DURATION'],
+          text.length * cfg.char + brDict['ECHO_PAD_DURATION']
+      ),
     },
     mirror: {
-      type: 'simple',
-      calcDuration: (text, cfg) => Math.max(brDict['MIRROR_MIN_DURATION'], text.length * cfg.char + brDict['MIRROR_PAD_DURATION']),
+      type: BREffectType.simple,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['MIRROR_MIN_DURATION'],
+          text.length * cfg.char + brDict['MIRROR_PAD_DURATION']
+      ),
     },
     grow: {
-      type: 'simple',
-      calcDuration: (text, cfg) => Math.max(brDict['GROW_MIN_DURATION'], text.length * cfg.char + brDict['GROW_PAD_DURATION']),
+      type: BREffectType.simple,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['GROW_MIN_DURATION'],
+          text.length * cfg.char + brDict['GROW_PAD_DURATION']
+      ),
     },
     fire: {
-      type: 'syllabic',
-      calcDuration: (text, cfg) => Math.max(brDict['FIRE_MIN_DURATION'], BRTags.calcSyllabicDuration(text, cfg, brDict['FIRE_PAD_DURATION'])),
+      type: BREffectType.syllabic,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['FIRE_MIN_DURATION'],
+          BRTags.calcSyllabicDuration(text, cfg, brDict['FIRE_PAD_DURATION'])
+      ),
     },
     pulse: {
-      type: 'syllabic',
-      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(text, cfg, brDict['SYLLABIC_PAD_DURATION']),
+      type: BREffectType.syllabic,
+      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(
+          text,
+          cfg,
+          brDict['SYLLABIC_PAD_DURATION']
+      ),
     },
     ripple: {
-      type: 'syllabic',
-      calcDuration: (text, cfg) => Math.max(brDict['RIPPLE_MIN_DURATION'], BRTags.calcSyllabicDuration(text, cfg, brDict['RIPPLE_PAD_DURATION'])),
+      type: BREffectType.syllabic,
+      calcDuration: (text, cfg) => Math.max(
+          brDict['RIPPLE_MIN_DURATION'],
+          BRTags.calcSyllabicDuration(text, cfg, brDict['RIPPLE_PAD_DURATION'])
+      ),
     },
     sparkle: {
-      type: 'syllabic',
-      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(text, cfg, brDict['SYLLABIC_PAD_DURATION']),
+      type: BREffectType.syllabic,
+      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(
+          text,
+          cfg,
+          brDict['SYLLABIC_PAD_DURATION']
+      ),
     },
     orbit: {
-      type: 'syllabic',
-      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(text, cfg, brDict['SYLLABIC_PAD_DURATION']),
+      type: BREffectType.syllabic,
+      calcDuration: (text, cfg) => BRTags.calcSyllabicDuration(
+          text,
+          cfg,
+          brDict['SYLLABIC_PAD_DURATION']
+      ),
+    },
+
+    scatter: {
+      type: BREffectType.destroy,
+
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['SCATTER_MIN_DURATION'],
+          brDict['SCATTER_PAD_DURATION']
+      ),
+    },
+    fracture: {
+      type: BREffectType.destroy,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['FRACTURE_MIN_DURATION'],
+          brDict['FRACTURE_PAD_DURATION']
+      ),
+    },
+    wash: {
+      type: BREffectType.destroy,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['WASH_MIN_DURATION'],
+          brDict['WASH_PAD_DURATION']
+      ),
+    },
+    erase: {
+      type: BREffectType.destroy,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['ERASE_MIN_DURATION'],
+          brDict['ERASE_PAD_DURATION']
+      ),
+    },
+    dissolve: {
+      type: BREffectType.destroy,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['DISSOLVE_MIN_DURATION'],
+          brDict['DISSOLVE_PAD_DURATION']
+      ),
+    },
+    burn: {
+      type: BREffectType.destroy,
+      calcDuration: (text, cfg) => BRTags.calcTextDuration(
+          text,
+          cfg,
+          brDict['BURN_MIN_DURATION'],
+          brDict['BURN_PAD_DURATION']
+      ),
     },
   };
 
-  private static calcMaskDuration (text: string, cfg: BRParserConfig, minDuration: number, padDuration: number): number {
+  private static calcTextDuration (text: string, cfg: BRParserConfig, minDuration: number, padDuration: number): number {
     return Math.round(Math.max(minDuration, text.length * cfg.char + padDuration));
   }
 
   private static calcSyllabicDuration (text: string, cfg: BRParserConfig, padDuration: number): number {
-    const syllables = this.splitIntoSyllables(text).length;
+    const syllables = BRCaesura.splitIntoSyllables(text).length;
     return Math.round(syllables * cfg.char * brDict['SYLLABIC_RATIO'] + (syllables > 1 ? padDuration : 0));
   }
 
@@ -116,12 +255,12 @@ export class BRTags {
   }
 
   public static getType (tag: string): BREffectType {
-    return this.registry[tag]?.type ?? 'simple';
+    return this.registry[tag]?.type ?? BREffectType.simple;
   }
 
   public static calcDuration (tag: string, text: string, cfg: BRParserConfig, param?: string): number {
     const meta = this.registry[tag];
-    const type = meta?.type ?? 'simple';
+    const type = meta?.type ?? BREffectType.simple;
 
     if (type !== 'syllabic') {
       const customDuration = this.parseDurationParam(param);
@@ -135,42 +274,5 @@ export class BRTags {
             ? meta.calcDuration(text, cfg, param)
             : Math.max(brDict['DEFAULT_MIN_DURATION'], text.length * cfg.char + brDict['DEFAULT_PAD_DURATION'])
     );
-  }
-
-  public static splitIntoSyllables (text: string): string[] {
-    const vowelRegex = /[аеёиоуыэюяaeiouy]/i;
-    const chunks = text.match(/(\S+\s*|\s+)/g) ?? [text];
-    const parts: string[] = [];
-
-    for (const chunk of chunks) {
-      const chars = Array.from(chunk);
-      const vowelIndices: number[] = [];
-
-      for (let i = 0; i < chars.length; i++) {
-        if (vowelRegex.test(chars[i])) {
-          vowelIndices.push(i);
-        }
-      }
-
-      if (vowelIndices.length <= 1) {
-        parts.push(chunk);
-        continue;
-      }
-
-      let start = 0;
-      for (let v = 0; v < vowelIndices.length - 1; v++) {
-        const curVowel = vowelIndices[v];
-        const nextVowel = vowelIndices[v + 1];
-        const consonantsBetween = nextVowel - curVowel - 1;
-        const splitAt = consonantsBetween > 1 ? curVowel + 2 : curVowel + 1;
-
-        parts.push(chars.slice(start, splitAt).join(''));
-        start = splitAt;
-      }
-
-      parts.push(chars.slice(start).join(''));
-    }
-
-    return parts.filter(p => p.length > 0);
   }
 }

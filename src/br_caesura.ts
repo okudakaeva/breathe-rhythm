@@ -1,4 +1,11 @@
-import { BRFocalPlacement, BRFocalSize, BRFocalSpec, BRFocalSymbol } from './types.ts';
+import {
+  BR_FOCAL_SIZES,
+  BRFocalPlacement,
+  BRFocalSize,
+  BRFocalSpec,
+  BRFocalSymbol,
+  isFocalSize
+} from './types.ts';
 
 export interface BRWordSpan {
   word: string;
@@ -17,28 +24,50 @@ const CLITICS = new Set([
 ]);
 
 export class BRCaesura {
-  private static readonly _symbols = ['tear', 'star', 'rose', 'bloom'] as const satisfies readonly BRFocalSymbol[];
   private static stepDownSize (base: BRFocalSize, rank: number): BRFocalSize {
     if (rank === 0) {
       return base;
     }
-    if (base === 'big') {
-      const pattern: BRFocalSize[] = ['big', 'middle', 'small', 'middle', 'small'];
+    if (base === BRFocalSize.big) {
+      const pattern: BRFocalSize[] = [...BR_FOCAL_SIZES, ...BR_FOCAL_SIZES.slice(1)];
       return pattern[rank % pattern.length];
     }
-    if (base === 'middle') {
-      return rank % 2 === 1 ? 'small' : 'middle';
+    if (base === BRFocalSize.middle) {
+      return rank % 2 === 1 ? BRFocalSize.small : BRFocalSize.middle;
     }
-    return 'small';
+    return BRFocalSize.small;
+  }
+
+  private static resolveVineWordPlacements (w: BRWordSpan, size: BRFocalSize): BRFocalPlacement[] {
+    const len = w.word.length;
+
+    if (size === BRFocalSize.big && len >= 9) {
+      return [
+        { charIndex: w.startIdx, alignRightEdge: false, size: BRFocalSize.big },
+        { charIndex: w.endIdx, alignRightEdge: true, size: BRFocalSize.big },
+      ];
+    }
+
+    if (size === BRFocalSize.small) {
+      const atEnd = Math.random() >= 0.5;
+      return [{
+        charIndex: atEnd ? w.endIdx : w.startIdx,
+        alignRightEdge: atEnd,
+        size: BRFocalSize.small,
+      }];
+    }
+
+    const midOffset = Math.floor((len - 1) / 2);
+    return [{
+      charIndex: w.startIdx + midOffset,
+      alignRightEdge: false,
+      size,
+    }];
   }
 
   // ============================================================================
   // ПУБЛИЧНЫЙ API
   // ============================================================================
-
-  public static isFocalSymbol (symbol: string): symbol is BRFocalSymbol {
-    return (BRCaesura._symbols as readonly string[]).includes(symbol);
-  }
 
   public static parseFocalSpec (tagName: string, param?: string): BRFocalSpec {
     let symbol: BRFocalSymbol = 'bloom';
@@ -47,25 +76,30 @@ export class BRCaesura {
     if (tagName === 'focal') {
       const semiIdx = rest.indexOf(';');
       const rawSym = (semiIdx !== -1 ? rest.slice(0, semiIdx) : rest).trim().toLowerCase();
-      if (BRCaesura.isFocalSymbol(rawSym)) {
-        symbol = rawSym;
+
+      if (rawSym.length > 0) {
+        symbol = rawSym as BRFocalSymbol;
       }
+
       rest = semiIdx !== -1 ? rest.slice(semiIdx + 1).trim() : '';
-    } else if (BRCaesura.isFocalSymbol(tagName)) {
-      symbol = tagName;
+    } else {
+      symbol = tagName as BRFocalSymbol;
     }
 
-    let size: BRFocalSize = 'middle';
+    let size: BRFocalSize = BRFocalSize.middle;
     let countOrIndex: number | undefined;
 
     if (rest.length > 0) {
       const parts = rest.split(',').map(p => p.trim()).filter(Boolean);
+
       for (const part of parts) {
         const lower = part.toLowerCase();
-        if (lower === 'big' || lower === 'middle' || lower === 'small') {
+
+        if (isFocalSize(lower)) {
           size = lower;
         } else {
           const num = parseInt(part, 10);
+
           if (Number.isFinite(num) && num > 0) {
             countOrIndex = num;
           }
@@ -123,9 +157,13 @@ export class BRCaesura {
       return [{ charIndex: fallbackIdx, alignRightEdge: true, size: spec.size }];
     }
 
-    // Случай 1: в теге ровно одно слово (даже короткое — автор сам так завернул)
     if (words.length === 1) {
       const w = words[0];
+
+      if (spec.symbol === 'vine' && spec.countOrIndex === undefined) {
+        return this.resolveVineWordPlacements(w, spec.size);
+      }
+
       if (spec.countOrIndex !== undefined) {
         const targetOffset = Math.min(w.word.length - 1, Math.max(0, spec.countOrIndex - 1));
         return [{
@@ -142,11 +180,9 @@ export class BRCaesura {
       }];
     }
 
-    // Случай 2: фраза из нескольких слов — фильтруем предлоги/короткие слова <= 3 символов
     const significant = words.filter(w => !w.isClitic);
     const pool = significant.length > 0 ? significant : [words[words.length - 1]];
 
-    // Ранжируем слова по силе цезуры: конец фразы -> слова перед знаком препинания -> остальные знаменательные
     const ranked = [...pool].sort((a, b) => {
       const scoreA = (a === pool[pool.length - 1] ? 4 : 0) + (a.hasPunctuationAfter ? 2 : 0);
       const scoreB = (b === pool[pool.length - 1] ? 4 : 0) + (b.hasPunctuationAfter ? 2 : 0);
@@ -159,7 +195,6 @@ export class BRCaesura {
     const placements: BRFocalPlacement[] = [];
     const usedIndices = new Set<number>();
 
-    // Приоритет 1: ставим символы в конце знаменательных слов у цезур
     for (const w of ranked) {
       if (placements.length >= desiredCount) {
         break;
@@ -174,7 +209,6 @@ export class BRCaesura {
       }
     }
 
-    // Приоритет 2: если автор попросил больше символов, чем знаменательных слов — ставим над серединами длинных слов
     if (placements.length < desiredCount) {
       const sortedByLength = [...pool].sort((a, b) => b.word.length - a.word.length);
       for (const w of sortedByLength) {
@@ -196,4 +230,40 @@ export class BRCaesura {
     return placements.sort((a, b) => a.charIndex - b.charIndex);
   }
 
+  public static splitIntoSyllables (text: string): string[] {
+    const vowelRegex = /[аеёиоуыэюяaeiouy]/i;
+    const chunks = text.match(/(\S+\s*|\s+)/g) ?? [text];
+    const parts: string[] = [];
+
+    for (const chunk of chunks) {
+      const chars = Array.from(chunk);
+      const vowelIndices: number[] = [];
+
+      for (let i = 0; i < chars.length; i++) {
+        if (vowelRegex.test(chars[i])) {
+          vowelIndices.push(i);
+        }
+      }
+
+      if (vowelIndices.length <= 1) {
+        parts.push(chunk);
+        continue;
+      }
+
+      let start = 0;
+      for (let v = 0; v < vowelIndices.length - 1; v++) {
+        const curVowel = vowelIndices[v];
+        const nextVowel = vowelIndices[v + 1];
+        const consonantsBetween = nextVowel - curVowel - 1;
+        const splitAt = consonantsBetween > 1 ? curVowel + 2 : curVowel + 1;
+
+        parts.push(chars.slice(start, splitAt).join(''));
+        start = splitAt;
+      }
+
+      parts.push(chars.slice(start).join(''));
+    }
+
+    return parts.filter(p => p.length > 0);
+  }
 }

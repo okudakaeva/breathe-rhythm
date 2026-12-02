@@ -7,7 +7,6 @@ import { brDict } from '../br_dictionary';
 export type BRParticleEffectMode = 'wind' | 'embers' | 'snow' | 'sparks' | 'dandelion';
 
 const CFG = {
-  DOT_BLUR: 14,
   MIN_ALPHA: 0.005,
 
   FLASH: {
@@ -15,7 +14,7 @@ const CFG = {
   },
 
   WIND_SPAWN: {
-    defaultWaves: 3,
+    waves: 3,
     minTextWidth: 40,
     desktop: { density: 0.45, maxCount: 180, minCount: 65 },
     mobile: { density: 0.28, maxCount: 100, minCount: 40 },
@@ -193,22 +192,17 @@ export class BRAccentsParticle {
       centerY: number,
       spreadX: number,
       count: number = 0,
-  ): BRParticle[] {
+  ): void {
     const _CFG = CFG.FLASH;
-    const created: BRParticle[] = [];
 
     for (let i = 0; i < count; i++) {
-      created.push(
-          new BRParticle(
-              centerX + (Math.random() - 0.5) * spreadX,
-              centerY + (Math.random() - 0.5) * _CFG.ySpread,
-              cfg.accentColor,
-              ctx
-          )
+      BRParticle.spawn(
+          centerX + (Math.random() - 0.5) * spreadX,
+          centerY + (Math.random() - 0.5) * _CFG.ySpread,
+          cfg.accentColor,
+          ctx
       );
     }
-
-    return created;
   }
 
   public static createWindGusts (
@@ -216,35 +210,7 @@ export class BRAccentsParticle {
       metrix: BRCtxMetrics,
       text: string,
   ): BRWindGustParticle[] {
-
-    ctx.font = metrix.font;
-    ctx.letterSpacing = metrix.letterSpacing;
-
-    const _CFG = CFG.WIND_SPAWN;
-    const textWidth = Math.max(_CFG.minTextWidth, Math.ceil(ctx.measureText(text).width));
-    const fontSize = BRUtils.extractFontSize(metrix.font);
-    const gusts: BRWindGustParticle[] = [];
-    const budget = BRAccentsBase.isMobileViewport() ? _CFG.mobile : _CFG.desktop;
-    const count = Math.min(budget.maxCount, Math.max(budget.minCount, Math.round(textWidth * budget.density)));
-
-    for (let i = 0; i < count; i++) {
-      const waveIndex = i % Math.max(1, CFG.WIND_SPAWN.defaultWaves);
-
-      gusts.push({
-        startX: _CFG.startXBase - Math.random() * _CFG.startXRange,
-        endX: textWidth + _CFG.endXPad + Math.random() * _CFG.endXRange,
-        baseY: -fontSize * _CFG.baseYOffsetRatio + (Math.random() - 0.5) * (fontSize * _CFG.baseYSpreadRatio),
-        size: Math.random() * _CFG.sizeRange + _CFG.sizeMin,
-        waveAmp: _CFG.waveAmpMin + Math.random() * _CFG.waveAmpRange,
-        waveFreq: (_CFG.waveFreqMin + Math.random() * _CFG.waveFreqRange) * Math.PI,
-        phase: Math.random() * Math.PI * 2,
-        delayRatio: waveIndex * _CFG.waveDelayStep + Math.random() * _CFG.delayJitter,
-        speedMulti: _CFG.speedMin + Math.random() * _CFG.speedRange,
-        alphaMax: _CFG.alphaMin + Math.random() * _CFG.alphaRange,
-      });
-    }
-
-    return gusts;
+    return BRAccentsBase.createWindGusts(ctx, metrix, text, CFG.WIND_SPAWN);
   }
 
   public static createFlowParticles (
@@ -373,36 +339,12 @@ export class BRAccentsParticle {
     const fontScale = BRAccentsBase.getFontScale(ctx.font);
 
     if (segment.gusts && segment.gusts.length > 0) {
-      ctx.save();
-      ctx.fillStyle = cfg.accentColor;
-
-      for (let i = 0; i < segment.gusts.length; i++) {
-        const g = segment.gusts[i];
-        const localT = ((segment.progress - g.delayRatio) * g.speedMulti) / _CFG.gustTravelWindow;
-
-        if (localT <= 0 || localT >= 1) {
-          continue;
-        }
-
-        const ease = 1 - Math.pow(1 - localT, _CFG.gustEasePower);
-        const curX = startX + g.startX + (g.endX - g.startX) * ease;
-        const curY = y + g.baseY + Math.sin(localT * g.waveFreq + g.phase) * g.waveAmp;
-
-        ctx.globalAlpha = baseOpacity * g.alphaMax * Math.sin(localT * Math.PI);
-        ctx.beginPath();
-        ctx.ellipse(
-            curX,
-            curY,
-            g.size * _CFG.gustRadiusXRatio,
-            g.size * _CFG.gustRadiusYRatio,
-            0,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
-      }
-
-      ctx.restore();
+      BRAccentsBase.drawWindGusts(ctx, cfg, segment.gusts, startX, y, baseOpacity, segment.progress, {
+        travelWindow: _CFG.gustTravelWindow,
+        easePower: _CFG.gustEasePower,
+        radiusXRatio: _CFG.gustRadiusXRatio,
+        radiusYRatio: _CFG.gustRadiusYRatio,
+      });
     }
 
     let cursorX = startX;

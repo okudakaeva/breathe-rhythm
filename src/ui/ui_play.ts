@@ -9,7 +9,6 @@ export class UIPlay extends UIComponent {
     `;
 
     this.renderTemplate(true);
-    this.updateUI();
   }
 
   public updateUI (): void {}

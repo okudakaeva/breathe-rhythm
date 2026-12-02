@@ -1,16 +1,10 @@
 import { BRContext, BRCtxMetrics, BREngineConfig, BRRGB } from '../types.ts';
 import { BRAccentsBase, BRMaskParticle, BRRenderSegment } from './br_accents_base.ts';
 import { brDict } from '../br_dictionary.ts';
-import { BRUtils } from '../br_utils';
 
 export type BRTextMaskMode = 'sand' | 'fireflies' | 'glitter' | 'breeze' | 'frost' | 'constellation';
 
 const CFG = {
-  ALPHA_THRESHOLD: 110,
-  PAD_X: 16,
-  PAD_Y_RATIO: 0.7,
-  HEIGHT_RATIO: 1.6,
-  DOT_BLUR: 8,
   MIN_ALPHA: 0.005,
   MIN_OPACITY: 0.01,
   CONSTELLATION_LINK_DIST: 22,
@@ -373,38 +367,11 @@ export class BRAccentsMask {
       text: string,
       mode: BRTextMaskMode = 'sand',
   ): BRMaskParticle[] {
-    ctx.font = metrix.font;
-    ctx.letterSpacing = metrix.letterSpacing;
-
-    const textWidth = Math.ceil(ctx.measureText(text).width);
-    const fontSize = BRUtils.extractFontSize(metrix.font);
-    const padY = Math.ceil(fontSize * CFG.PAD_Y_RATIO);
-    const maskW = Math.max(brDict['SPRITE_MIN_SIZE'], textWidth + CFG.PAD_X * 2);
-    const maskH = Math.max(brDict['SPRITE_MIN_SIZE'], Math.ceil(fontSize * CFG.HEIGHT_RATIO) + padY * 2);
-    const baselineY = padY + fontSize;
-    const offscreen = document.createElement('canvas');
-    const octx = offscreen.getContext(brDict['CONTEXT']);
-
-    offscreen.width = maskW;
-    offscreen.height = maskH;
-
-    if (!octx) {
-      return [];
-    }
-
-    octx.font = metrix.font;
-    octx.letterSpacing = metrix.letterSpacing;
-    octx.textAlign = 'left';
-    octx.textBaseline = 'alphabetic';
-    octx.fillStyle = brDict['WHITE'];
-    octx.fillText(text, CFG.PAD_X, baselineY);
-
-    const imgData = octx.getImageData(0, 0, maskW, maskH).data;
     const _CFG = CFG.SAMPLE_STEP;
     const _CFG_SEEDS = CFG.FROST_SEEDS;
-    const grains: BRMaskParticle[] = [];
     const baseStep = mode === 'constellation' ? _CFG.constellation : mode === 'fireflies' ? _CFG.fireflies : _CFG.default;
-    const step = BRAccentsBase.isMobileViewport() ? baseStep + 1 : baseStep;
+    const { points, textWidth, fontSize } = BRAccentsBase.sampleTextPoints(ctx, metrix, text, baseStep);
+
     const frostSeedsCount = Math.max(_CFG_SEEDS.minSeeds, Math.ceil(text.length / _CFG_SEEDS.charsPerSeed));
     const frostSeeds: Array<{ x: number; y: number }> = [];
 
@@ -417,21 +384,7 @@ export class BRAccentsMask {
       }
     }
 
-    for (let py = 0; py < maskH; py += step) {
-      for (let px = 0; px < maskW; px += step) {
-        if (imgData[(py * maskW + px) * 4 + 3] <= CFG.ALPHA_THRESHOLD) {
-          continue;
-        }
-
-        const targetX = px - CFG.PAD_X;
-        const targetY = py - baselineY;
-        const xNorm = BRAccentsBase.clamp01(targetX / Math.max(1, textWidth));
-
-        grains.push(this.createParticleForMode(mode, targetX, targetY, xNorm, textWidth, frostSeeds));
-      }
-    }
-
-    return grains;
+    return points.map(pt => BRAccentsMask.createParticleForMode(mode, pt.x, pt.y, pt.xNorm, textWidth, frostSeeds));
   }
 
   public static drawFireflies (

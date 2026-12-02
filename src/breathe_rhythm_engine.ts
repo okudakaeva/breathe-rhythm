@@ -1,5 +1,12 @@
-import { BREngineConfig, BRFocalSize, BRFocalSymbol, BRParserConfig, BRToken } from './types.ts';
-import { BRParser, BR_PARSER_CONFIG } from './br_parser.ts';
+import {
+  BREngineConfig,
+  BRFocalSize,
+  BRFocalSymbol,
+  BRParserConfig,
+  BRToken,
+  BRTokenType
+} from './types.ts';
+import { BR_PARSER_CONFIG, BRParser } from './br_parser.ts';
 import { BRRenderer } from './br_renderer.ts';
 import { BRDelay } from './br_delay.ts';
 import { brDict } from './br_dictionary.ts';
@@ -13,29 +20,87 @@ export interface BRPoemPackage {
   lines: string[];
 }
 
+export interface BRSceneCommandChar {
+  type: 'char';
+  lineIndex: number;
+  value: string;
+  delay: number;
+}
+
+export interface BRSceneCommandTag {
+  type: 'tag';
+  lineIndex: number;
+  tag: string;
+  value: string;
+  delay: number,
+  param?: string;
+}
+
+export interface BRSceneCommandFocal {
+  type: 'focal';
+  lineIndex: number;
+  symbol: BRFocalSymbol;
+  size: BRFocalSize;
+  alignRight: boolean;
+  delay: number;
+}
+
+export interface BRSceneCommandPause {
+  type: 'pause';
+  delay: number;
+}
+
+export interface BRSceneCommandEffect {
+  type: 'effect';
+  name: string;
+  delay: number;
+}
+
+export interface BRSceneCommandLineEnd {
+  type: 'line-end';
+  lineIndex: number;
+  delay: number;
+}
+
+export interface BRSceneCommandFinish {
+  type: 'finish';
+  delay: number
+}
+
+export interface BRSceneCommandDestroy {
+  type: 'destroy';
+  lineIndex: number;
+  tag: string;
+  targetText: string;
+  duration: number;
+  delay: number;
+  param?: string;
+}
+
 export type BRSceneCommand =
-    | { type: 'char'; lineIndex: number; value: string; delay: number }
-    | { type: 'tag'; lineIndex: number; tag: string; value: string; delay: number, param?: string }
-    | { type: 'focal'; lineIndex: number; symbol: BRFocalSymbol; size: BRFocalSize; alignRight: boolean; delay: number }
-    | { type: 'pause'; delay: number }
-    | { type: 'effect'; name: string; delay: number }
-    | { type: 'line-end'; lineIndex: number; delay: number }
-    | { type: 'finish'; delay: number };
+    | BRSceneCommandChar
+    | BRSceneCommandTag
+    | BRSceneCommandFocal
+    | BRSceneCommandPause
+    | BRSceneCommandEffect
+    | BRSceneCommandLineEnd
+    | BRSceneCommandFinish
+    | BRSceneCommandDestroy;
 
 const BR_ENGINE_CONFIG: BREngineConfig = {
   bgColor: brDict['OVERLAY'],
   textColor: brDict['WHITE'],
   fadeColor: brDict['FADE'],
   accentColor: brDict['ACCENT'],
-  font: `${brDict['BASE_FONT_WEIGHT']} ${brDict['BASE_FONT_SIZE']}px ${brDict['BASE_FONT']}`,
+  font: `${ brDict['BASE_FONT_WEIGHT'] } ${ brDict['BASE_FONT_SIZE'] }px ${ brDict['BASE_FONT'] }`,
   paddingX: 80,
   paddingBottom: brDict['BTN_SIZE'] + brDict['TOOLBAR_BOTTOM'],
-  lineHeight: 60,
+  lineHeight: brDict['BASE_LINE_HEIGHT'],
   initialY: 70,
   lineEndDelay: 800,
   finalDelay: 1000,
   maxShadowBlur: 25,
-  letterSpacing: 0.03,
+  letterSpacing: brDict['BASE_LETTER_SPACING'],
 };
 
 type EnginePhase = 'idle' | 'running' | 'paused' | 'finished';
@@ -184,29 +249,40 @@ export class BreatheRhythmEngine extends HTMLElement {
         const token = lineTokens[t];
 
         switch (token.type) {
-          case 'pause':
+          case BRTokenType.pause:
             yield { type: 'pause', delay: token.delay };
             break;
-          case 'effect':
+          case BRTokenType.effect:
             yield { type: 'effect', name: token.value, delay: token.delay };
             break;
-          case 'focal':
+          case BRTokenType.focal:
             yield {
               type: 'focal',
               lineIndex: l,
               symbol: token.focalSymbol || 'bloom',
-              size: token.focalSize || 'middle',
+              size: token.focalSize || BRFocalSize.middle,
               alignRight: token.focalAlignRight ?? true,
               delay: 0,
             };
             break;
-          case 'tag':
+          case BRTokenType.tag:
             yield {
               type: 'tag',
               lineIndex: l,
               tag: token.tag || 'wind',
               value: token.value,
               delay: token.delay,
+              param: token.param,
+            };
+            break;
+          case BRTokenType.destroy:
+            yield {
+              type: 'destroy',
+              lineIndex: l,
+              tag: token.tag || 'scatter',
+              targetText: token.value,
+              duration: token.delay,
+              delay: 0,
               param: token.param,
             };
             break;
@@ -217,7 +293,34 @@ export class BreatheRhythmEngine extends HTMLElement {
       }
 
       const isLastLine = l === this.tokens.length - 1;
-      const delayAfterLine = isLastLine ? this.engineConfig.finalDelay : this.engineConfig.lineEndDelay;
+      let remainingDestroy = 0;
+      let lastContentToken: BRToken | undefined;
+
+      for (let t = 0; t < lineTokens.length; t++) {
+        const token = lineTokens[t];
+        if (token.type === BRTokenType.destroy) {
+          remainingDestroy = token.delay;
+        } else if (remainingDestroy > 0) {
+          remainingDestroy = Math.max(0, remainingDestroy - token.delay);
+        }
+
+        if (
+            token.type !== BRTokenType.focal
+            && token.type !== BRTokenType.destroy
+            && token.type !== BRTokenType.effect
+            && token.type !== BRTokenType.pause
+            && token.type !== BRTokenType.tag
+        ) {
+          lastContentToken = token;
+        }
+      }
+
+      const isAfterHellip = lastContentToken?.type === BRTokenType.hellip;
+      const baseLineDelay = isLastLine
+          ? this.engineConfig.finalDelay
+          : (isAfterHellip ? 0 : this.engineConfig.lineEndDelay);
+      const delayAfterLine = Math.max(baseLineDelay, remainingDestroy);
+
       yield { type: 'line-end', lineIndex: l, delay: delayAfterLine };
     }
 
@@ -284,6 +387,9 @@ export class BreatheRhythmEngine extends HTMLElement {
           break;
         case 'focal':
           this.renderer.triggerFocal(cmd.lineIndex, cmd.symbol, cmd.size, cmd.alignRight);
+          break;
+        case 'destroy':
+          this.renderer.triggerDestroy(cmd.lineIndex, cmd.tag, cmd.targetText, cmd.duration);
           break;
       }
 
@@ -373,7 +479,7 @@ export class BreatheRhythmEngine extends HTMLElement {
   }
 
   public init (): void {
-      if (this.abortController) {
+    if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;
     }
@@ -389,7 +495,10 @@ export class BreatheRhythmEngine extends HTMLElement {
     this.renderer = new BRRenderer({
       canvas: this.canvas,
       lines: this.tokens.map(lineTokens => ({
-        text: lineTokens.reduce((acc, t) => acc + (t.value ?? ''), ''),
+        text: lineTokens.reduce(
+            (acc, t) => acc + (t.type === BRTokenType.destroy ? '' : (t.value ?? '')),
+            '',
+        ),
         rendered: '',
         segments: [],
         isTyping: false,

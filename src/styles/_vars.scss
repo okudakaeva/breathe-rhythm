@@ -11,9 +11,21 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --muted: rgb(from var(--white) r g b / 0.55);
   --dissolved: rgb(from var(--white) r g b / 0.25);
   --fade: #8c8c8c;
-  --accent2: #96cfff;
   --accent: #ffe8a3;
   --backdrop: blur(6px);
+  --accent-gold: #ffe8a3;       // лунное золото (основной тёплый)
+  --accent-sky: #96cfff;        // морозное небо (основной прохладный)
+  --accent-mint: #a3f0e0;       // морская пена / мята
+  --accent-ice: #b8d8ff;        // лунный лёд
+  --accent-lavender: #c4b5fd;   // лавандовый туман
+  --accent-sakura: #ffc4d6;     // лепесток сакуры
+  --accent-peach: #ffd1b3;      // персиковый закат
+  --accent-champagne: #ffe0b5;  // шампань / топлёное молоко
+  --accent-sage: #c5f0b8;       // росток / шалфей
+  --accent-dew: #d8e8c8;        // полынь и роса
+  --accent-pearl: #f0c4e8;      // сиреневый жемчуг
+  --accent-amethyst: #e2d4f0;   // дымчатый аметист
+
 
   --font-slab: 'Roboto Slab', 'Courier New', serif;
   --font-mono: 'Source Code Pro', 'Courier New', monospace;

@@ -1,4 +1,4 @@
-import { BRContext, BRCtxMetrics, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from '../types.ts';
+import { BRContext, BRCtxMetrics, BRDestroyMode, BREffectType, BREngineConfig, BRFocalSize, BRFocalSymbol, BRRGB } from '../types.ts';
 import { BRParticle } from './br_particle.ts';
 import { BRTags } from '../br_tags.ts';
 import { BRAccentsBase, BRRenderSegment } from './br_accents_base.ts';
@@ -6,7 +6,9 @@ import { BRAccentsMask, BRTextMaskMode } from './br_accents_mask.ts';
 import { BRAccentsParticle, BRParticleEffectMode } from './br_accents_particles.ts';
 import { BRAccentsSyllabic } from './br_accents_syllabic.ts';
 import { BRAccentsSimple } from './br_accents_simple.ts';
-import { BRAccentsFocal, BRFocalInstance } from './br_accents_focal.ts';
+import { BRAccentsFocal } from './br_accents_focal.ts';
+import { BRAccentsDestroy } from './br_accents_destroy.ts';
+import { BRCaesura } from '../br_caesura.ts';
 
 export {
   BRAccentsBase,
@@ -27,9 +29,6 @@ type BRSegmentDrawer = (
 ) => number;
 
 export class BREffects {
-  private static _particles: BRParticle[] = [];
-  private static _focals: BRFocalInstance[] = [];
-
   private static readonly drawers: Record<string, BRSegmentDrawer> = {
     fireflies: (...args) => BRAccentsMask.drawFireflies(...args),
     sand: (...args) => BRAccentsMask.drawSand(...args),
@@ -51,6 +50,12 @@ export class BREffects {
     ripple: (...args) => BRAccentsSyllabic.drawRipple(...args),
     sparkle: (...args) => BRAccentsSyllabic.drawSparkle(...args),
     orbit: (...args) => BRAccentsSyllabic.drawOrbit(...args),
+    scatter: (...args) => BRAccentsDestroy.drawSegment(...args),
+    fracture: (...args) => BRAccentsDestroy.drawSegment(...args),
+    wash: (...args) => BRAccentsDestroy.drawSegment(...args),
+    erase: (...args) => BRAccentsDestroy.drawSegment(...args),
+    dissolve: (...args) => BRAccentsDestroy.drawSegment(...args),
+    burn: (...args) => BRAccentsDestroy.drawSegment(...args),
   };
 
   // ============================================================================
@@ -58,16 +63,12 @@ export class BREffects {
   // ============================================================================
 
   public static get hasParticles (): boolean {
-    return this._particles.length > 0 || this._focals.length > 0;
+    return BRParticle.hasActive || BRAccentsFocal.hasActive;
   }
 
   public static reset (cfg: BREngineConfig, prerender: boolean = true): void {
-    this._particles = [];
-    this._focals = [];
-
-    if (prerender) {
-      BRAccentsFocal.preload(cfg.accentColor);
-    }
+    BRParticle.reset();
+    BRAccentsFocal.reset(cfg, prerender);
   }
 
   public static createSegment (
@@ -121,7 +122,7 @@ export class BREffects {
       }
       case 'syllabic': {
         segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, text);
-        const syllables = BRTags.splitIntoSyllables(text);
+        const syllables = BRCaesura.splitIntoSyllables(text);
         segment.syllables = syllables;
         segment.syllableWidths = syllables.map(s => ctx.measureText(s).width);
         break;
@@ -130,15 +131,25 @@ export class BREffects {
         segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, text);
         break;
       }
+      case 'destroy': {
+        segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, text, 0);
+        segment.destroyState = BRAccentsDestroy.createState(ctx, cfg, metrix, tag as BRDestroyMode, text);
+        break;
+      }
     }
 
     return segment;
   }
 
-  public static disposeSegment (segment: BRRenderSegment): void {
-    if (segment.sprite) {
+  public static disposeSegment (segment: BRRenderSegment, forceSprite: boolean = false): void {
+    if (segment.sprite && forceSprite) {
       BRAccentsBase.disposeTextSprite(segment.sprite);
       segment.sprite = undefined;
+    }
+
+    if (segment.destroyState && forceSprite) {
+      BRAccentsDestroy.disposeState(segment.destroyState);
+      segment.destroyState = undefined;
     }
 
     segment.grains = undefined;
@@ -157,7 +168,7 @@ export class BREffects {
       startX: number,
       y: number,
       rgb: BRRGB,
-      baseOpacity: number
+      baseOpacity: number,
   ): number {
     const drawer = segment.tag ? this.drawers[segment.tag] : undefined;
 
@@ -176,21 +187,11 @@ export class BREffects {
       spreadX: number,
       count: number = 60
   ): void {
-    this._particles.push(...BRAccentsParticle.createFlashParticles(ctx, cfg, centerX, centerY, spreadX, count));
+    BRAccentsParticle.createFlashParticles(ctx, cfg, centerX, centerY, spreadX, count);
   }
 
   public static drawParticles (ctx: BRContext): void {
-    if (this._particles.length === 0) {
-      return;
-    }
-
-    ctx.save();
-    this._particles = this._particles.filter(p => {
-      p.update();
-      p.draw();
-      return !p.isDead();
-    });
-    ctx.restore();
+    BRParticle.updateAndDraw(ctx);
   }
 
   public static triggerFocal (
@@ -201,22 +202,45 @@ export class BREffects {
       charWidth: number,
       alignRightEdge: boolean
   ): void {
-    this._focals.push(BRAccentsFocal.createInstance(symbol, size, x, y, charWidth, alignRightEdge));
+    BRAccentsFocal.trigger(symbol, size, x, y, charWidth, alignRightEdge);
   }
 
   public static drawFocals (ctx: BRContext, cfg: BREngineConfig, dt: number): void {
-    if (this._focals.length === 0) {
+    BRAccentsFocal.updateAndDraw(ctx, cfg, dt);
+  }
+
+  public static rebuildSegmentSprite (
+      ctx: BRContext,
+      cfg: BREngineConfig,
+      metrix: BRCtxMetrics,
+      segment: BRRenderSegment
+  ): void {
+    if (segment.type === BREffectType.destroy && segment.tag) {
+      BRAccentsBase.disposeTextSprite(segment.sprite);
+      BRAccentsDestroy.disposeState(segment.destroyState);
+      segment.sprite = BRAccentsBase.createTextSprite(ctx, cfg, metrix, segment.text, 0);
+      segment.destroyState = BRAccentsDestroy.createState(
+          ctx,
+          cfg,
+          metrix,
+          segment.tag as BRDestroyMode,
+          segment.text
+      );
       return;
     }
 
-    ctx.save();
-    this._focals = this._focals.filter(inst => {
-      if (dt > 0) {
-        inst.progress = Math.min(1, inst.progress + dt / inst.duration);
-      }
-      BRAccentsFocal.draw(ctx, cfg, inst);
-      return inst.progress < 1;
-    });
-    ctx.restore();
+    if (!segment.sprite) {
+      return;
+    }
+
+    if (segment.progress < 1) {
+      BRAccentsBase.disposeTextSprite(segment.sprite);
+      segment.sprite = BRAccentsBase.createTextSprite(
+          ctx,
+          cfg,
+          metrix,
+          segment.text,
+      );
+    }
   }
 }
