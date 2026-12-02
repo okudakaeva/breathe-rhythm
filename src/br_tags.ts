@@ -1,4 +1,4 @@
-import { BRDestroyMode, BREffectType, BRFocalSymbol, BRParserConfig } from './types.ts';
+import { BR_DESTROY_TAGS, BR_FOCAL_TAGS, BRDestroyMode, BREffectType, BRParserConfig } from './types.ts';
 import { brDict } from './br_dictionary.ts';
 import { BRCaesura } from './br_caesura.ts';
 
@@ -8,21 +8,8 @@ export interface BRTagMeta {
 }
 
 export class BRTags {
-  private static readonly destroyTags = [
-    'scatter',
-    'fracture',
-    'wash',
-    'erase',
-    'dissolve',
-    'burn',
-  ] as const satisfies readonly BRDestroyMode[];
-  private static readonly focalSymbols = [
-    'bloom',
-    'rose',
-    'star',
-    'tear',
-    'heart',
-  ] as const satisfies readonly Exclude<BRFocalSymbol, 'petal'>[];
+  private static readonly destroyTags = BR_DESTROY_TAGS;
+  private static readonly focalSymbols = BR_FOCAL_TAGS;
 
   public static isFocalTag (tag: string): boolean {
     return tag === 'focal' || (this.focalSymbols as readonly string[]).includes(tag);

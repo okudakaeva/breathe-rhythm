@@ -1,4 +1,11 @@
-import { BRFocalPlacement, BRFocalSize, BRFocalSpec, BRFocalSymbol } from './types.ts';
+import {
+  BR_FOCAL_SIZES,
+  BRFocalPlacement,
+  BRFocalSize,
+  BRFocalSpec,
+  BRFocalSymbol,
+  isFocalSize
+} from './types.ts';
 
 export interface BRWordSpan {
   word: string;
@@ -21,14 +28,41 @@ export class BRCaesura {
     if (rank === 0) {
       return base;
     }
-    if (base === 'big') {
-      const pattern: BRFocalSize[] = ['big', 'middle', 'small', 'middle', 'small'];
+    if (base === BRFocalSize.big) {
+      const pattern: BRFocalSize[] = [...BR_FOCAL_SIZES, ...BR_FOCAL_SIZES.slice(1)];
       return pattern[rank % pattern.length];
     }
-    if (base === 'middle') {
-      return rank % 2 === 1 ? 'small' : 'middle';
+    if (base === BRFocalSize.middle) {
+      return rank % 2 === 1 ? BRFocalSize.small : BRFocalSize.middle;
     }
-    return 'small';
+    return BRFocalSize.small;
+  }
+
+  private static resolveVineWordPlacements (w: BRWordSpan, size: BRFocalSize): BRFocalPlacement[] {
+    const len = w.word.length;
+
+    if (size === BRFocalSize.big && len >= 9) {
+      return [
+        { charIndex: w.startIdx, alignRightEdge: false, size: BRFocalSize.big },
+        { charIndex: w.endIdx, alignRightEdge: true, size: BRFocalSize.big },
+      ];
+    }
+
+    if (size === BRFocalSize.small) {
+      const atEnd = Math.random() >= 0.5;
+      return [{
+        charIndex: atEnd ? w.endIdx : w.startIdx,
+        alignRightEdge: atEnd,
+        size: BRFocalSize.small,
+      }];
+    }
+
+    const midOffset = Math.floor((len - 1) / 2);
+    return [{
+      charIndex: w.startIdx + midOffset,
+      alignRightEdge: false,
+      size,
+    }];
   }
 
   // ============================================================================
@@ -52,7 +86,7 @@ export class BRCaesura {
       symbol = tagName as BRFocalSymbol;
     }
 
-    let size: BRFocalSize = 'middle';
+    let size: BRFocalSize = BRFocalSize.middle;
     let countOrIndex: number | undefined;
 
     if (rest.length > 0) {
@@ -61,7 +95,7 @@ export class BRCaesura {
       for (const part of parts) {
         const lower = part.toLowerCase();
 
-        if (lower === 'big' || lower === 'middle' || lower === 'small') {
+        if (isFocalSize(lower)) {
           size = lower;
         } else {
           const num = parseInt(part, 10);
@@ -125,6 +159,11 @@ export class BRCaesura {
 
     if (words.length === 1) {
       const w = words[0];
+
+      if (spec.symbol === 'vine' && spec.countOrIndex === undefined) {
+        return this.resolveVineWordPlacements(w, spec.size);
+      }
+
       if (spec.countOrIndex !== undefined) {
         const targetOffset = Math.min(w.word.length - 1, Math.max(0, spec.countOrIndex - 1));
         return [{

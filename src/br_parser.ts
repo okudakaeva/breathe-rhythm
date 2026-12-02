@@ -163,7 +163,8 @@ export class BRParser {
     const innerTokens = this.parse(innerText, cfg, rules);
 
     const placementByIndex = new Map(placements.map(p => [p.charIndex, p]));
-    const placedWordIds = new Set<number>();
+    const placedKeys = new Set<string>();
+    const allowMultiplePerWord = spec.symbol === 'vine';
     const result: BRToken[] = [];
 
     let charPos = 0;
@@ -173,9 +174,12 @@ export class BRParser {
     let lastWordResultIdx: number | null = null;
 
     for (const token of innerTokens) {
+
       if (token.type === BRTokenType.pause && token.delay >= 300 && lastWordId !== null && lastWordResultIdx !== null) {
-        if (!placedWordIds.has(lastWordId)) {
-          placedWordIds.add(lastWordId);
+        const key = `${ lastWordId }`;
+
+        if (!placedKeys.has(key)) {
+          placedKeys.add(key);
           result.splice(lastWordResultIdx + 1, 0, {
             type: BRTokenType.focal,
             value: '',
@@ -210,9 +214,12 @@ export class BRParser {
 
           const pl = placementByIndex.get(curIdx);
           const targetWordId: number | null = isLetter ? currentWordId : lastWordId;
+          const placeKey = targetWordId !== null
+              ? (allowMultiplePerWord ? `${ targetWordId }:${ curIdx }` : `${ targetWordId }`)
+              : null;
 
-          if (pl && targetWordId !== null && !placedWordIds.has(targetWordId)) {
-            placedWordIds.add(targetWordId);
+          if (pl && placeKey !== null && !placedKeys.has(placeKey)) {
+            placedKeys.add(placeKey);
             result.push({
               type: BRTokenType.focal,
               value: '',

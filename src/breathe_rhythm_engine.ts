@@ -260,7 +260,7 @@ export class BreatheRhythmEngine extends HTMLElement {
               type: 'focal',
               lineIndex: l,
               symbol: token.focalSymbol || 'bloom',
-              size: token.focalSize || 'middle',
+              size: token.focalSize || BRFocalSize.middle,
               alignRight: token.focalAlignRight ?? true,
               delay: 0,
             };

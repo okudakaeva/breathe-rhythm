@@ -1,4 +1,12 @@
-import { BRContext, BRCtxMetrics, BRDestroyMode, BREngineConfig, BRRGB } from '../types.ts';
+import {
+  BR_DESTROY_TAGS,
+  BRContext,
+  BRCtxMetrics,
+  BRDestroyMode,
+  BREngineConfig,
+  BRRGB,
+  createGuard,
+} from '../types.ts';
 import {
   BRAccentsBase,
   BRDestroyState,
@@ -169,6 +177,7 @@ const CFG = {
 
 export class BRAccentsDestroy {
   private static eraserBrushCache: Map<number, HTMLCanvasElement> = new Map();
+  private static isDestroyMode = createGuard(BR_DESTROY_TAGS);
 
   private static beginOffscreenLayer (
       targetCtx: BRContext,
@@ -280,7 +289,7 @@ export class BRAccentsDestroy {
   private static getBlurredEraserBrush (radiusPx: number): HTMLCanvasElement {
     const _CFG = CFG.ERASE;
     const size = Math.max(_CFG.minBrushSize, Math.ceil(radiusPx * 2));
-    const cached = this.eraserBrushCache.get(size);
+    const cached = BRAccentsDestroy.eraserBrushCache.get(size);
 
     if (cached) {
       return cached;
@@ -301,7 +310,7 @@ export class BRAccentsDestroy {
       bctx.fillRect(0, 0, size, size);
     }
 
-    this.eraserBrushCache.set(size, canvas);
+    BRAccentsDestroy.eraserBrushCache.set(size, canvas);
 
     return canvas;
   }
@@ -520,7 +529,7 @@ export class BRAccentsDestroy {
     const exactPass = sweepP * passes;
     const activePass = Math.min(passes - 1, Math.floor(exactPass));
     const passFrac = exactPass - activePass;
-    this.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
+    BRAccentsDestroy.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
     const topY = st.fontSize * _CFG.topYRatio;
     const botY = st.fontSize * _CFG.botYRatio;
     const diagShift = st.fontSize * _CFG.diagShiftRatio;
@@ -555,12 +564,12 @@ export class BRAccentsDestroy {
       stampStroke(activePass, passFrac);
     }
 
-    this.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
+    BRAccentsDestroy.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
     wctx.restore();
 
     const tailFade = 1 - BRAccentsBase.clamp01((p - _CFG.fadeOutStart) / (1 - _CFG.fadeOutStart));
 
-    this.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity * tailFade);
+    BRAccentsDestroy.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity * tailFade);
   }
 
   private static drawConstellationGeometry (
@@ -643,13 +652,13 @@ export class BRAccentsDestroy {
     }
 
     if (dctx && grains && grains.length > 0 && p < _CFG.rimMaxProgress) {
-      this.beginOffscreenLayer(dctx, st.detailCanvas, sprite, 'source-in');
+      BRAccentsDestroy.beginOffscreenLayer(dctx, st.detailCanvas, sprite, 'source-in');
       dctx.strokeStyle = cfg.accentColor;
       dctx.fillStyle = cfg.accentColor;
 
       const rimFade = 1 - BRAccentsBase.clamp01((p - _CFG.rimFadeStart) / (_CFG.rimMaxProgress - _CFG.rimFadeStart));
 
-      this.drawConstellationGeometry(dctx, grains, links, st.fontScale, p, {
+      BRAccentsDestroy.drawConstellationGeometry(dctx, grains, links, st.fontScale, p, {
         lineWidthBase: _CFG.rimLineBaseWidth,
         lineWidthGrow: _CFG.rimLineGrowWidth,
         lineAlpha: _CFG.rimLineAlpha * rimFade,
@@ -657,15 +666,15 @@ export class BRAccentsDestroy {
         fillAlphaFn: holeT => (1 - holeT * _CFG.rimFillFadeRatio) * _CFG.rimFillAlpha,
       });
       dctx.restore();
-      this.blitLayer(ctx, st.detailCanvas, sprite, startX, y, baseOpacity);
+      BRAccentsDestroy.blitLayer(ctx, st.detailCanvas, sprite, startX, y, baseOpacity);
     }
 
-    this.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
+    BRAccentsDestroy.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
     wctx.strokeStyle = '#000';
     wctx.fillStyle = '#000';
 
     if (grains && grains.length > 0) {
-      this.drawConstellationGeometry(wctx, grains, links, st.fontScale, p, {
+      BRAccentsDestroy.drawConstellationGeometry(wctx, grains, links, st.fontScale, p, {
         lineWidthBase: _CFG.lineBaseWidth,
         lineWidthGrow: _CFG.lineGrowWidth,
         lineAlpha: 1,
@@ -674,9 +683,9 @@ export class BRAccentsDestroy {
       });
     }
 
-    this.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
+    BRAccentsDestroy.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
     wctx.restore();
-    this.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity);
+    BRAccentsDestroy.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity);
 
     if (!grains || grains.length === 0) {
       return;
@@ -743,7 +752,7 @@ export class BRAccentsDestroy {
     const burnFeather = _CFG.burnFeather * st.fontScale;
     const burnFrontX = -burnFeather * 0.5 + (st.fullWidth + burnFeather) * p;
 
-    this.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
+    BRAccentsDestroy.beginOffscreenLayer(wctx, st.workCanvas, sprite, 'destination-out');
 
     const eraseGrad = wctx.createLinearGradient(
         burnFrontX - burnFeather * 0.5,
@@ -757,9 +766,9 @@ export class BRAccentsDestroy {
     wctx.fillStyle = eraseGrad;
     wctx.fillRect(-sprite.padX, -sprite.baselineY, sprite.width, sprite.height);
 
-    this.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
+    BRAccentsDestroy.applyFinalClean(wctx, sprite, p, _CFG.cleanStart);
     wctx.restore();
-    this.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity);
+    BRAccentsDestroy.blitLayer(ctx, st.workCanvas, sprite, startX, y, baseOpacity);
 
     if (dctx && p < _CFG.cleanStart) {
       const glowAlpha = Math.sin(p * Math.PI) * baseOpacity * _CFG.glowMaxAlpha;
@@ -853,10 +862,13 @@ export class BRAccentsDestroy {
     const charWidths = chars.map(ch => ctx.measureText(ch).width);
     const fontSize = BRUtils.extractFontSize(metrix.font);
     const fontScale = BRAccentsBase.getFontScale(metrix.font);
-    const outlineSprite = this.createGhostSprite(ctx, cfg, metrix, text, fontScale);
-    const needsWork = mode === 'erase' || mode === 'fracture' || mode === 'burn';
+    const outlineSprite = BRAccentsDestroy.createGhostSprite(ctx, cfg, metrix, text, fontScale);
+    const isErase = BRAccentsDestroy.isDestroyMode(mode, 'erase');
+    const isFracture = BRAccentsDestroy.isDestroyMode(mode, 'fracture');
+    const isBurn = BRAccentsDestroy.isDestroyMode(mode, 'burn');
+    const needsWork = isErase || isFracture || isBurn;
     const workCanvas = document.createElement('canvas');
-    const needsDetail = mode === 'fracture' || mode === 'burn';
+    const needsDetail = isFracture || isBurn;
     const detailCanvas = document.createElement('canvas');
 
     workCanvas.width = needsWork ? outlineSprite.canvas.width : 0;
@@ -867,15 +879,15 @@ export class BRAccentsDestroy {
     let grains: BRMaskParticle[] | undefined;
     let constellationLinks: Array<[number, number]> | undefined;
 
-    if (mode === 'dissolve') {
+    if (BRAccentsDestroy.isDestroyMode(mode, 'dissolve')) {
       grains = BRAccentsMask.sampleTextMask(ctx, metrix, text, 'glitter');
-    } else if (mode === 'fracture') {
+    } else if (isFracture) {
       grains = BRAccentsMask.sampleTextMask(ctx, metrix, text, 'constellation');
       constellationLinks = BRAccentsMask.buildConstellationLinks(grains);
     }
 
     const brushRadius = Math.max(CFG.ERASE.minBrushRadius * fontScale, fontSize * CFG.ERASE.brushRadiusRatio);
-    const eraseBrush = mode === 'erase' ? this.getBlurredEraserBrush(brushRadius) : undefined;
+    const eraseBrush = isErase ? BRAccentsDestroy.getBlurredEraserBrush(brushRadius) : undefined;
 
     return {
       mode,
@@ -891,11 +903,11 @@ export class BRAccentsDestroy {
       workCtx: needsWork ? workCanvas.getContext(brDict['CONTEXT']) : null,
       detailCanvas,
       detailCtx: needsDetail ? detailCanvas.getContext(brDict['CONTEXT']) : null,
-      gusts: mode === 'scatter' ? BRAccentsBase.createWindGusts(ctx, metrix, text, CFG.SCATTER) : [],
+      gusts: BRAccentsDestroy.isDestroyMode(mode, 'scatter') ? BRAccentsBase.createWindGusts(ctx, metrix, text, CFG.SCATTER) : [],
       grains,
       constellationLinks,
       eraseBrush,
-      ashList: mode === 'burn' ? this.createBurnList(ctx, metrix, text, fontScale) : [],
+      ashList: isBurn ? BRAccentsDestroy.createBurnList(ctx, metrix, text, fontScale) : [],
     };
   }
 
@@ -929,7 +941,7 @@ export class BRAccentsDestroy {
 
     if (st && fadeFactor > CFG.MIN_ALPHA) {
       const ghostAlpha = BRAccentsBase.easeOutQuad(p) * fadeFactor * CFG.GHOST.alpha;
-      this.blitLayer(ctx, st.outlineSprite.canvas, st.outlineSprite, startX, y, ghostAlpha);
+      BRAccentsDestroy.blitLayer(ctx, st.outlineSprite.canvas, st.outlineSprite, startX, y, ghostAlpha);
     }
 
     if (fadeFactor < CFG.ARCHIVE_FADE_THRESHOLD) {
@@ -949,22 +961,22 @@ export class BRAccentsDestroy {
 
     switch (st.mode) {
       case 'scatter':
-        this.drawScatter(ctx, cfg, st, startX, y, rgb, layerOpacity, p);
+        BRAccentsDestroy.drawScatter(ctx, cfg, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'dissolve':
-        this.drawDissolve(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
+        BRAccentsDestroy.drawDissolve(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'wash':
-        this.drawWash(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
+        BRAccentsDestroy.drawWash(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'erase':
-        this.drawErase(ctx, segment, st, startX, y, layerOpacity, p);
+        BRAccentsDestroy.drawErase(ctx, segment, st, startX, y, layerOpacity, p);
         break;
       case 'fracture':
-        this.drawFracture(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
+        BRAccentsDestroy.drawFracture(ctx, cfg, segment, st, startX, y, rgb, layerOpacity, p);
         break;
       case 'burn':
-        this.drawBurn(ctx, cfg, segment, st, startX, y, layerOpacity, p);
+        BRAccentsDestroy.drawBurn(ctx, cfg, segment, st, startX, y, layerOpacity, p);
         break;
     }
 
